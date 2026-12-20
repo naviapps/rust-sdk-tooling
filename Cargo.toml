@@ -1,0 +1,12 @@
+[workspace]
+members = [
+  "crates/c-declarations",
+  "crates/cargo-registry",
+  "crates/distribution",
+  "crates/macos-inspector",
+  "crates/rust-runtime",
+  "crates/sdk-tooling",
+  "crates/windows-capture",
+  "crates/windows-pe",
+]
+resolver = "3"

@@ -1,0 +1,31 @@
+{
+  "lineWidth": 100,
+  "includes": ["**/*.{json,jsonc,md,toml,yaml,yml}"],
+  "excludes": [
+    "**/.git/**",
+    "**/.jj/**",
+    "**/.serena/**",
+    "**/.vercel/**",
+    "**/Artifacts/**",
+    "**/ThirdParty/**",
+    "**/fixtures/**",
+    "**/vendor/**",
+    "**/target/**",
+    "**/.build/**",
+    "**/.native-build/**",
+    "**/bin/**",
+    "**/obj/**",
+    "**/build/**",
+    "**/DerivedData/**",
+    "**/dist/**",
+    "**/.vm-runner-source-files.json",
+    "**/[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg]*",
+    "**/[Hh][Ii][Ss][Tt][Oo][Rr][Yy]*"
+  ],
+  "plugins": [
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/markdown@0.31.1",
+    "npm:@dprint/toml@0.11.3",
+    "npm:dprint-plugin-yaml@0.6.0"
+  ]
+}

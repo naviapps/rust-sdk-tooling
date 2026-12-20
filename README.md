@@ -1,0 +1,85 @@
+# Rust SDK Tooling
+
+SDK Tooling builds, distributes and verifies Rust SDKs. It runs repository-defined distribution
+plans, checks independent Cargo clients and provides shared workflows and artifact tools.
+Each SDK owns its format, lint and test commands. To use an SDK in your application, add the Cargo
+packages from its installation guide.
+
+## Use a pinned revision
+
+Install rustup and put Cargo's bin directory on `PATH`. You'll also need a linker for your host, such
+as the Xcode command-line tools on macOS, the Visual Studio C++ tools and Windows SDK on Windows, or
+a C toolchain on Linux. This example installs SDK Tooling at a full Git commit using its declared
+Rust version.
+
+```sh
+rustup toolchain install 1.100.1 --profile minimal
+cargo +1.100.1 install --locked --git https://github.com/naviapps/rust-sdk-tooling.git --rev FULL_TOOLING_COMMIT_SHA sdk-tooling
+sdk-tooling --version
+```
+
+If your SDK declares `[tooling].revision` in `sdk-tooling.toml`, use that full commit and the Rust
+version in SDK Tooling's `rust-toolchain.toml` at that commit. Follow the command reference at the
+revision you install.
+
+## Try the installed CLI
+
+Create `sdk-tooling.toml` in an empty temporary directory. This plan uses only the installed CLI.
+
+```toml
+[distribution.macos]
+commands = [["sdk-tooling", "--version"]]
+
+[distribution.windows]
+commands = [["sdk-tooling", "--version"]]
+
+[distribution.linux]
+commands = [["sdk-tooling", "--version"]]
+```
+
+Run both commands from that directory.
+
+```sh
+sdk-tooling distribution plan
+sdk-tooling distribution check
+```
+
+`plan` prints the three platform entries as JSON. `check` runs your platform's command and prints the
+CLI version. To add your own build or test commands, see the
+[Cargo workspace example](docs/REFERENCE.md#distribution-cli).
+
+## Check an SDK checkout
+
+From an SDK checkout, follow its development setup to select its Rust toolchain and developer tools.
+Use its pinned `sdk-tooling` mise task when available. `plan` shows the SDK's commands for each
+platform. `check` runs the commands for the current platform.
+
+```sh
+mise run sdk-tooling -- distribution plan
+mise run sdk-tooling -- distribution check
+```
+
+If the SDK uses a standalone CLI, [install the pinned revision](#use-a-pinned-revision) and run the
+same commands starting with `sdk-tooling`. Use [`--root`](docs/REFERENCE.md#select-a-workspace) to
+select another checkout.
+
+| Task                                                                                                  | Where to start                                                        |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Verify a Git dependency from an independent Cargo project                                             | [Rust consumers](docs/REFERENCE.md#installed-rust-consumers)          |
+| Build and test Windows x64 packages and fixtures                                                      | [Windows acceptance](docs/REFERENCE.md#windows-builds-and-inspection) |
+| Check Cargo registry notices                                                                          | [Registry notices](docs/REFERENCE.md#registry-notices)                |
+| Configure GitHub source checks                                                                        | [Shared source workflow](docs/REFERENCE.md#shared-source-workflow)    |
+| Run distribution checks in your SDK's GitHub Actions                                                  | [Distribution in your CI](docs/REFERENCE.md#distribution-in-your-ci)  |
+| Dispatch distribution checks for SDKs owned by the Tooling organization                               | [Hosted distribution](docs/REFERENCE.md#hosted-distribution)          |
+| Generate C headers, build or inspect an XCFramework, inspect a DLL, or verify build or release inputs | [Native artifacts and provenance](docs/NATIVE.md)                     |
+| Work on SDK Tooling itself                                                                            | [Contributor setup](docs/DEVELOPMENT.md)                              |
+
+## Windows on Arm
+
+Use a native ARM64 Rust toolchain, the x64 Rust standard library and Visual Studio ARM64 and x64 C++
+tools. See [Windows setup and acceptance](docs/REFERENCE.md#windows-builds-and-inspection) for the
+required target, plan selection and fixture options.
+
+## License
+
+SDK Tooling is available under the [MIT License](LICENSE).

@@ -1,0 +1,84 @@
+name: SDK checks
+on:
+  workflow_call:
+    inputs:
+      platform:
+        description: Platform selection from the caller.
+        type: string
+        default: all
+      macos-versions:
+        description: JSON array of macOS versions for Rust source checks.
+        type: string
+        default: '["27"]'
+      macos-rust-only:
+        description: Install only Rust for the macOS source checks.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    if: github.event_name != 'workflow_dispatch'
+    uses: ./.github/workflows/check-docs.yml
+
+  macos:
+    name: macOS ${{ matrix.macos }}
+    if: inputs.platform != 'windows'
+    strategy:
+      fail-fast: false
+      matrix:
+        macos: ${{ fromJSON(inputs.macos-versions) }}
+    runs-on: ${{ matrix.macos == '26' && 'macos-26' || 'xcode-27' }}
+    timeout-minutes: 65
+    env:
+      DEVELOPER_DIR: ${{ matrix.macos == '26' && '/Applications/Xcode_26.6.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      GIT_TERMINAL_PROMPT: "0"
+      MISE_AUTO_INSTALL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check selected macOS toolchain
+        env:
+          SOURCE_MACOS: ${{ matrix.macos }}
+        run: |
+          case "$SOURCE_MACOS" in
+            26|27) ;;
+            *) echo "macOS version must be 26 or 27" >&2; exit 1 ;;
+          esac
+          sw_vers
+          xcodebuild -version
+      - name: Install SDK tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: "2026.12.14"
+          install_args: ${{ inputs.macos-rust-only && 'rust' || '' }}
+          cache: true
+          cache_save: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+          cache_key: "{{default}}-${{ matrix.macos }}-${{ env.DEVELOPER_DIR }}-${{ hashFiles('rust-toolchain.toml') }}"
+          add_shims_to_path: false
+      - name: Fetch Rust dependencies
+        run: mise exec -- cargo fetch --locked
+      - name: Check SDK source
+        run: mise run check-source
+
+  windows:
+    name: Test Rust
+    if: inputs.platform != 'macos'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      GIT_TERMINAL_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        shell: pwsh
+        run: rustup install --no-self-update
+      - name: Test x64 Rust workspace
+        shell: pwsh
+        run: cargo test --quiet --workspace --locked --target $env:CARGO_BUILD_TARGET

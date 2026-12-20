@@ -1,0 +1,3 @@
+paths:
+  "**/{.build,.jj,.native-build,.serena,.vercel,Artifacts,ThirdParty,fixtures,vendor,node_modules,target,bin,obj,build,DerivedData,dist}/**":
+    ignore: [".*"]

@@ -1,0 +1,15 @@
+[package]
+name = "sdk-windows-pe"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+msvc = ["dep:windows-sys"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101.0", optional = true, features = [
+  "Win32_System_Threading",
+  "Win32_System_SystemInformation",
+] }

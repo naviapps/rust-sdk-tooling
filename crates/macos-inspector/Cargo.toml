@@ -1,0 +1,15 @@
+[package]
+name = "sdk-macos-inspector"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+source-bytes = []
+xcresult = ["dep:percent-encoding", "dep:serde", "dep:serde_json", "dep:unicode-ident"]
+
+[dependencies]
+percent-encoding = { version = "2.3", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+unicode-ident = { version = "1", optional = true }
