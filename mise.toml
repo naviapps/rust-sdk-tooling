@@ -2,10 +2,8 @@
 activate_aggressive = true
 idiomatic_version_file_enable_tools = ["rust"]
 
-[tools]
-arbitre = "3.1.0"
-shellcheck = { version = "0.12.0", os = ["macos", "linux"] }
-dprint = "0.67.1"
+[vars]
+dprint_version = "0.67.1"
 
 [tasks.check]
 description = "Verify shared SDK mechanisms and contributor tooling"
@@ -22,7 +20,13 @@ run = [
   "cargo fmt --all -- --check",
 ]
 
+[tasks.lint.tools]
+arbitre = "3.1.0"
+shellcheck = { version = "0.12.0", os = ["macos", "linux"] }
+dprint = "{{ vars.dprint_version }}"
+
 [tasks.format]
+tools.dprint = "{{ vars.dprint_version }}"
 run = [
   "dprint fmt --config .dprint.json --config-discovery=false",
   "cargo fmt --all",
