@@ -161,7 +161,8 @@ Commit the sample SDK and run the check. On success, the CLI prints the exact SD
 
 ```sh
 git add .
-git commit -m "Add SDK consumer fixture"
+git -c user.name="SDK Example" -c user.email="sdk-example@example.invalid" \
+  -c commit.gpgSign=false commit -m "Add SDK consumer fixture"
 sdk-tooling rust-consumers
 ```
 
