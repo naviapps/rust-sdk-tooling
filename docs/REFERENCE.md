@@ -308,7 +308,7 @@ To run a batch of up to 64 unique SDK revisions, supply only `requests` as a JSO
 
 ```sh
 gh workflow run check-sdk-distribution.yml --repo naviapps/rust-sdk-tooling \
-  --field 'requests=[{"sdk":"configuration-storage","revision":"CONFIGURATION_STORAGE_FULL_SHA"},{"sdk":"preset-documents","revision":"PRESET_DOCUMENTS_FULL_SHA"}]'
+  --field 'requests=[{"sdk":"configuration-storage","revision":"CONFIGURATION_STORAGE_FULL_SHA"},{"sdk":"pointer-gestures","revision":"POINTER_GESTURES_FULL_SHA"}]'
 ```
 
 Find the run with `gh run list --repo naviapps/rust-sdk-tooling --workflow check-sdk-distribution.yml`.
