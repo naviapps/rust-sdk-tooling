@@ -24,29 +24,37 @@ revision you install.
 
 ## Try the installed CLI
 
-Create `sdk-tooling.toml` in an empty temporary directory. This plan uses only the installed CLI.
+With the installed Rust toolchain selected, create a sample SDK in a temporary directory.
+
+```sh
+cargo new --lib --vcs git example-sdk
+cd example-sdk
+cargo generate-lockfile
+```
+
+Save this plan as `sdk-tooling.toml` in `example-sdk`.
 
 ```toml
 [distribution.macos]
-commands = [["sdk-tooling", "--version"]]
+commands = [["cargo", "test", "--workspace", "--locked"]]
 
 [distribution.windows]
-commands = [["sdk-tooling", "--version"]]
+commands = [["cargo", "test", "--workspace", "--locked"]]
 
 [distribution.linux]
-commands = [["sdk-tooling", "--version"]]
+commands = [["cargo", "test", "--workspace", "--locked"]]
 ```
 
-Run both commands from that directory.
+Run both commands from the SDK directory.
 
 ```sh
 sdk-tooling distribution plan
 sdk-tooling distribution check
 ```
 
-`plan` prints the three platform entries as JSON. `check` runs your platform's command and prints the
-CLI version. To add your own build or test commands, see the
-[Cargo workspace example](docs/REFERENCE.md#distribution-cli).
+`plan` prints the three platform entries as JSON. `check` runs Cargo and reports the sample
+library's test result. Continue with an [independent Cargo client](docs/REFERENCE.md#add-a-consumer-to-the-example)
+to verify that a separate project can build and call the SDK from Git.
 
 ## Check an SDK checkout
 

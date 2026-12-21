@@ -28,7 +28,9 @@ sdk-tooling rust-consumers --root ../configuration-storage
 ## Shared source workflow
 
 In an SDK's GitHub Actions workflow, call [check-sdk.yml](../.github/workflows/check-sdk.yml) at a full
-Tooling commit. The caller defines its triggers and supplies `mise run check-source`.
+Tooling commit. Define the workflow's triggers in the SDK. Commit the SDK's `Cargo.lock` and
+`rust-toolchain.toml`. For macOS, also define `check-source` in `mise.toml` with your source checks.
+The Windows job runs the locked x64 Cargo workspace tests.
 
 ```yaml
 jobs:
@@ -57,18 +59,7 @@ sdk-tooling distribution check [--root PATH] [--platform macos|windows|linux]
 in order from the SDK root and stops on the first failure. `--platform` asserts the current host
 matches the requested platform.
 
-The [first-run example](../README.md#try-the-installed-cli) uses a temporary directory. To test your
-own SDK, save this plan as `sdk-tooling.toml` at the root of a Cargo workspace with a `Cargo.lock`.
-Use `distribution.windows` or `distribution.linux` on those hosts.
-
-```toml
-[distribution.macos]
-commands = [["cargo", "test", "--workspace", "--locked"]]
-```
-
-Run `sdk-tooling distribution plan` and `sdk-tooling distribution check` from that workspace. The
-example uses the installed CLI and Cargo on `PATH`.
-
+Adapt the [first-run Cargo plan](../README.md#try-the-installed-cli) to your SDK's workspace.
 Add a nonempty array of literal argument arrays for each platform you support. The executable
 `sdk-tooling` resolves to the CLI running the plan. Other commands use the caller's `PATH`. Tooling
 replaces `{temp}` in arguments with a scratch directory outside the checkout and removes it after the
@@ -79,8 +70,8 @@ The [hosted dispatcher](#hosted-distribution) builds the CLI from `[tooling].rev
 
 ### Distribution in your CI
 
-Run the plan above in your SDK's own GitHub Actions job with `runs-on: macos-26`. Check out the SDK,
-select its Rust toolchain and install any tools the plan uses. Set up the CLI with the
+To run the macOS plan in your SDK's own GitHub Actions workflow, use a job with `runs-on: macos-26`.
+Check out the SDK, select its Rust toolchain and install any tools the plan uses. Set up the CLI with the
 [pinned installation command](../README.md#use-a-pinned-revision), then run this step from the SDK
 checkout.
 
@@ -93,11 +84,12 @@ checkout.
 
 ### Installed Rust consumers
 
-Select a clean Git checkout with the SDK's committed `Cargo.lock` and installed pinned Rust
-toolchain. Tooling creates an independent Cargo client for the SDK packages, resolves the SDK from an
-exact local Git mirror and runs the SDK-owned fixture with an absolute, empty data directory as its
-first argument. Relative paths for `--git-source`, `--git-dependency-source` and `--evidence` start
-at the selected SDK root.
+Put Git and the SDK's installed Rust toolchain on `PATH`. Use a clean Git checkout with a committed
+`Cargo.lock`, consumer declaration, fixture and `rust-toolchain.toml`. Pin the channel to a full Rust
+release number. Tooling creates an independent Cargo client for the SDK packages, resolves the SDK
+from an exact local Git mirror and runs the SDK-owned fixture with an absolute, empty data directory
+as its first argument. Relative paths for `--git-source`, `--git-dependency-source` and `--evidence`
+start at the selected SDK root.
 
 For a single `[checks.rust_consumers]` declaration, run:
 
@@ -141,6 +133,37 @@ Use `src/main.rs` for a single binary. An optional `Cargo.toml.in` defines the f
 workspace, features and targets. Set `default-run` to select the fixture binary if there is more than
 one. Tooling generates the dependency table. See the
 [Desktop Automation plans](https://github.com/naviapps/desktop-automation/blob/main/sdk-tooling.toml).
+
+#### Add a consumer to the example
+
+From the [sample SDK](../README.md#try-the-installed-cli), create `rust-toolchain.toml` and set
+`[toolchain].channel` to the full Rust release you installed. Append this declaration to
+`sdk-tooling.toml`.
+
+```toml
+[checks.rust_consumers]
+git_url = "https://example.org/team/example-sdk.git"
+rust_packages = ["example-sdk"]
+```
+
+For your own SDK, set `git_url` to the HTTPS Git URL clients use. In the sample, Tooling uses that
+URL as the package source identity and fetches the commit from the local checkout.
+
+Save the fixture at `fixtures/consumers/rust/src/main.rs`. It calls the library template's public API.
+
+```rust
+fn main() {
+    assert_eq!(example_sdk::add(2, 3), 5);
+}
+```
+
+Commit the sample SDK and run the check. On success, the CLI prints the exact SDK commit and tree.
+
+```sh
+git add .
+git commit -m "Add SDK consumer fixture"
+sdk-tooling rust-consumers
+```
 
 #### Git and registry Rust packages
 
@@ -243,10 +266,11 @@ rust_consumer = true
 | `acceptance`           | Adds SDK-owned acceptance descriptions to the receipt.                                                                |
 | `allow_hosted_desktop` | Set `false` to require an owned worker for the desktop report fixture. Desktop probes always require an owned worker. |
 
-Each attempt gets its own receipt directory. By default, look under `.native-build` in the SDK
-checkout. `RUNNER_TEMP` selects `RUNNER_TEMP/sdk-acceptance`. When it is unset, an absolute
-`VM_RUNNER_ARTIFACTS_DIR` takes precedence over `.native-build`. The command prints the
-accepted receipt path. To inspect an existing DLL, use the [PE helper](NATIVE.md#windows-dlls-and-capture).
+Each attempt gets its own receipt directory. The SDK should ignore `.native-build/` if it uses the
+default receipt directory in the checkout. `RUNNER_TEMP` selects `RUNNER_TEMP/sdk-acceptance`.
+When it is unset, an absolute `VM_RUNNER_ARTIFACTS_DIR` takes precedence over `.native-build`.
+The command prints the accepted receipt path. To inspect an existing DLL, use the
+[PE helper](NATIVE.md#windows-dlls-and-capture).
 
 ## Registry notices
 
