@@ -7,20 +7,29 @@ packages from its installation guide.
 
 ## Use a pinned revision
 
-Install rustup and put its Cargo bin directory first on `PATH` for the installation and examples
-below. On macOS and Linux, set it in your shell.
+Install rustup and a linker for your host. Use the Xcode command-line tools on macOS, a C toolchain
+on Linux, or the Visual Studio C++ tools and Windows SDK on Windows. For Windows installation steps,
+see the [Rustup MSVC prerequisites](https://rust-lang.github.io/rustup/installation/windows-msvc.html).
+
+Put rustup's Cargo bin directory first on `PATH` for the installation and examples below. On macOS
+and Linux, set it in your shell.
 
 ```sh
 export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 ```
 
-On Windows, put `%USERPROFILE%\.cargo\bin` first in your terminal's `Path`, using the `bin` directory
-under `CARGO_HOME` if you set it. You'll also need a linker for your host, such as the Xcode
-command-line tools on macOS, the Visual Studio C++ tools and Windows SDK on Windows, or a C toolchain
-on Linux.
-This example installs SDK Tooling at a full Git commit using its declared Rust version.
+In Windows PowerShell, this change applies to the current terminal session.
 
-```sh
+```powershell
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+$cargoBin = Join-Path $cargoHome 'bin'
+$env:PATH = "$cargoBin$([IO.Path]::PathSeparator)$env:PATH"
+```
+
+In the same terminal, install SDK Tooling at the reviewed full Git commit using its declared Rust
+version.
+
+```text
 rustup toolchain install 1.100.1 --profile minimal
 cargo +1.100.1 install --locked --git https://github.com/naviapps/rust-sdk-tooling.git --rev FULL_TOOLING_COMMIT_SHA sdk-tooling
 sdk-tooling --version
