@@ -35,5 +35,5 @@ under `fixtures/acceptance`. SDKs typically ignore `.native-build` and `target` 
 notice inputs in `ThirdParty`. See the [command reference](REFERENCE.md) for configuration and
 [native integration](NATIVE.md) for artifact and provenance helpers.
 
-VM Runner owns host settings, credentials, source delivery, isolation and cleanup. Hosts own product
+VM Job Runner owns host settings, credentials, source delivery, isolation and cleanup. Hosts own product
 policy, provider calls and release authorization.
