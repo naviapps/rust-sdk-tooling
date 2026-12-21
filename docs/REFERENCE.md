@@ -137,8 +137,7 @@ one. Tooling generates the dependency table. See the
 
 #### Add a consumer to the example
 
-From the [sample SDK](../README.md#try-the-installed-cli), create `rust-toolchain.toml` and set
-`[toolchain].channel` to the full Rust release you installed. Append this declaration to
+In the [sample SDK](../README.md#try-the-installed-cli), append this declaration to
 `sdk-tooling.toml`.
 
 ```toml
