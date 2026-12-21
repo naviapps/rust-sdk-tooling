@@ -1,5 +1,5 @@
 use crate::Error;
-use crate::output::ordinary_file;
+use crate::paths::ordinary_file;
 use std::collections::{BTreeMap, HashMap, hash_map::Entry};
 use std::ffi::OsString;
 use std::fs::{self, File};

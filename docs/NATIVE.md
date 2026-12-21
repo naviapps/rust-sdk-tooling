@@ -35,6 +35,9 @@ optional library features used by the caller.
 
 ## Generated C declarations
 
+Set `default-features = false` in the Cargo dependency to use the Rust library on its own.
+The default `cli` feature enables the standalone command and its JSON format.
+
 [`sdk-c-declarations`](../crates/c-declarations/src/lib.rs) takes a `Product` with its FFI crate path,
 Cargo package, module name, C symbol prefix and umbrella-header setting. Call
 `render_declarations(root, cbindgen, product, &environment)` from Rust. Pass the generator path as
