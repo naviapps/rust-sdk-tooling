@@ -20,6 +20,9 @@ to apply dprint and Rust formatting. Run `cargo test --locked -p PACKAGE` for a 
 `mise run clean` to remove local Rust build outputs in this checkout.
 The [repository workflow](../.github/workflows/check.yml) checks macOS ARM64 and Windows x64.
 
+Use the [pinned Git installation](../README.md#use-a-pinned-revision) and
+[sample SDK](../README.md#try-the-installed-cli) to verify the public installation and first run.
+
 If a workflow's action dependencies change, regenerate their `actions.lock` with `gh actions-lock`,
 review the resolved commits and run `gh actions-lock --verify`.
 

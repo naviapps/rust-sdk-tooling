@@ -89,8 +89,8 @@ fn run(command: Command) -> Result<(), Error> {
             }
         },
         Command::RustConsumers { workspace, options } => {
-            let root = workspace.selected_path()?.canonicalize()?;
-            sdk_cargo::run_consumer(&root, options).map_err(|error| error as Error)?;
+            sdk_cargo::run_consumer(&workspace.selected_path()?, options)
+                .map_err(|error| error as Error)?;
         }
         Command::WindowsRust { workspace, options } => {
             sdk_cargo::check_windows_rust(&workspace.selected_path()?, options)

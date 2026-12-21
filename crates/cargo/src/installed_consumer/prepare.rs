@@ -58,7 +58,7 @@ pub(super) fn prepare(
     host_environment: &Environment,
     work: &Path,
 ) -> Result<Request> {
-    if work.canonicalize()?.starts_with(root.canonicalize()?) {
+    if work.canonicalize()?.starts_with(root) {
         return Err("External clients must be outside the SDK workspace".into());
     }
     let revision = verify_producer(root, options.revision.as_deref())?;

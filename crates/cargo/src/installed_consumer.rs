@@ -24,8 +24,17 @@ pub fn check_declared_consumer(
     work: &Path,
 ) -> Result<()> {
     let root = root.canonicalize()?;
+    check_consumer(&root, options, environment, work)
+}
+
+fn check_consumer(
+    canonical_root: &Path,
+    options: ConsumerOptions,
+    environment: &BTreeMap<String, String>,
+    work: &Path,
+) -> Result<()> {
     let work = prepare::canonical_local(work)?;
-    let request = prepare::prepare(&root, options, environment, &work)?;
+    let request = prepare::prepare(canonical_root, options, environment, &work)?;
     run::run_prepared(request, &work, std::io::stdout().lock())
 }
 
@@ -617,6 +626,7 @@ mod tests;
 /// Run an installed consumer from the given SDK root with the selected host tools.
 pub fn run_consumer(root: &Path, options: ConsumerOptions) -> Result<()> {
     use sdk_windows_pe::msvc::{self, Architecture};
+    let root = root.canonicalize()?;
     let host_environment: msvc::Environment = std::env::vars_os().collect();
     let environment = if let Some(target) = options.windows_architecture {
         let host = msvc::host_architecture()?;
@@ -646,7 +656,7 @@ pub fn run_consumer(root: &Path, options: ConsumerOptions) -> Result<()> {
         .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
         .collect();
     let work = tempfile::Builder::new().prefix("sdk-").tempdir()?;
-    let result = check_declared_consumer(root, options, &environment, work.path());
+    let result = check_consumer(&root, options, &environment, work.path());
     let cleanup = temp_workspace::close(work);
     match (result, cleanup) {
         (Err(error), Err(cleanup)) => {

@@ -24,7 +24,8 @@ revision you install.
 
 ## Try the installed CLI
 
-With the installed Rust toolchain selected, create a sample SDK in a temporary directory.
+With the installed Rust toolchain selected, create a sample SDK in a temporary directory outside
+any existing Cargo workspace.
 
 ```sh
 cargo new --lib --vcs git example-sdk

@@ -1,7 +1,7 @@
 use std::{fs, process::Command};
 
 #[test]
-fn installed_cli_runs_declared_commands_without_a_tooling_checkout() {
+fn cli_runs_declared_commands_from_an_external_sdk() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("sdk");
     fs::create_dir(&root).unwrap();
@@ -107,4 +107,26 @@ fn installed_consumer_keeps_temporary_work_outside_the_selected_workspace() {
         "{outcome:?}"
     );
     assert_eq!(root.read_dir().unwrap().count(), 0);
+}
+
+#[test]
+fn consumer_checks_the_sdk_root_before_selecting_host_tools() {
+    let temp = tempfile::tempdir().unwrap();
+    let error = temp.path().join("missing").canonicalize().unwrap_err();
+    let outcome = Command::new(env!("CARGO_BIN_EXE_sdk-tooling"))
+        .args([
+            "rust-consumers",
+            "--root",
+            "missing",
+            "--windows-architecture",
+            "x64",
+        ])
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    assert!(!outcome.status.success());
+    assert_eq!(
+        String::from_utf8(outcome.stderr).unwrap().trim_end(),
+        format!("sdk-tooling: {error}")
+    );
 }
