@@ -43,6 +43,50 @@ fn installed_cli_runs_declared_commands_without_a_tooling_checkout() {
     assert!(!String::from_utf8_lossy(&failed.stdout).contains("sdk-tooling 0.1.0"));
 }
 
+#[cfg(unix)]
+#[test]
+fn distribution_resolves_a_checkout_alias_and_requires_an_ordinary_manifest() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("sdk");
+    fs::create_dir(&root).unwrap();
+    let alias = temp.path().join("alias");
+    symlink(&root, &alias).unwrap();
+    let manifest = root.join("sdk-tooling.toml");
+    fs::write(
+        &manifest,
+        format!(
+            "[distribution.{}]\ncommands = [['sdk-tooling', '--version']]\n",
+            std::env::consts::OS
+        ),
+    )
+    .unwrap();
+    let run = |operation| {
+        Command::new(env!("CARGO_BIN_EXE_sdk-tooling"))
+            .args(["distribution", operation, "--root", "alias"])
+            .current_dir(temp.path())
+            .output()
+            .unwrap()
+    };
+    for operation in ["plan", "check"] {
+        let outcome = run(operation);
+        assert!(outcome.status.success(), "{outcome:?}");
+    }
+
+    fs::rename(&manifest, root.join("plan.toml")).unwrap();
+    symlink("plan.toml", manifest).unwrap();
+    for operation in ["plan", "check"] {
+        let outcome = run(operation);
+        assert!(!outcome.status.success(), "{outcome:?}");
+        assert!(
+            String::from_utf8_lossy(&outcome.stderr)
+                .contains("Expected an ordinary sdk-tooling.toml"),
+            "{outcome:?}"
+        );
+    }
+}
+
 #[test]
 fn installed_consumer_keeps_temporary_work_outside_the_selected_workspace() {
     let temp = tempfile::tempdir().unwrap();

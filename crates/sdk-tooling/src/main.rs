@@ -70,28 +70,30 @@ struct Workspace {
 }
 
 impl Workspace {
-    fn resolve(self) -> std::io::Result<PathBuf> {
-        self.root.map_or_else(env::current_dir, Ok)?.canonicalize()
+    fn selected_path(self) -> std::io::Result<PathBuf> {
+        self.root.map_or_else(env::current_dir, Ok)
     }
 }
 
 fn run(command: Command) -> Result<(), Error> {
     match command {
         Command::Distribution { operation } => match operation {
-            Distribution::Plan { workspace } => sdk_distribution::plan(&workspace.resolve()?)?,
+            Distribution::Plan { workspace } => {
+                sdk_distribution::plan(&workspace.selected_path()?)?;
+            }
             Distribution::Check {
                 workspace,
                 platform,
             } => {
-                sdk_distribution::check_native(&workspace.resolve()?, platform.as_deref())?;
+                sdk_distribution::check_native(&workspace.selected_path()?, platform.as_deref())?;
             }
         },
         Command::RustConsumers { workspace, options } => {
-            sdk_cargo::run_consumer(&workspace.resolve()?, options)
-                .map_err(|error| error as Error)?;
+            let root = workspace.selected_path()?.canonicalize()?;
+            sdk_cargo::run_consumer(&root, options).map_err(|error| error as Error)?;
         }
         Command::WindowsRust { workspace, options } => {
-            sdk_cargo::check_windows_rust(&workspace.resolve()?, options)
+            sdk_cargo::check_windows_rust(&workspace.selected_path()?, options)
                 .map_err(|error| error as Error)?;
         }
         Command::RegistryNotices {
@@ -99,7 +101,7 @@ fn run(command: Command) -> Result<(), Error> {
             packages,
             targets,
         } => {
-            sdk_cargo::verify_registry_notices(&workspace.resolve()?, packages, targets)
+            sdk_cargo::verify_registry_notices(&workspace.selected_path()?, packages, targets)
                 .map_err(|error| error as Error)?;
             println!("Verified registry dependency notices against the locked Cargo archives.");
         }

@@ -53,8 +53,9 @@ impl HostedCommand {
 
 /// Read and print the declared command plan from an SDK checkout.
 pub fn plan(root: &Path) -> Result<(), Error> {
+    let root = root.canonicalize()?;
     let mut output = io::stdout().lock();
-    serde_json::to_writer_pretty(&mut output, &load_plan(root)?)?;
+    serde_json::to_writer_pretty(&mut output, &load_plan(&root)?)?;
     writeln!(output)?;
     Ok(())
 }
@@ -97,18 +98,21 @@ pub fn run_hosted_plan(arguments: HostedPlanArguments) -> Result<(), Error> {
     hosted::plan_batch(arguments)
 }
 
-fn load_plan(root: &Path) -> Result<Plan, Error> {
-    parse_plan(&load_document(root)?)
+fn load_plan(canonical_root: &Path) -> Result<Plan, Error> {
+    parse_plan(&load_document(canonical_root)?)
 }
 
-fn load_document(root: &Path) -> Result<Table, Error> {
-    let root = root.canonicalize()?;
-    let manifest = root.join(MANIFEST);
+fn load_document(canonical_root: &Path) -> Result<Table, Error> {
+    let manifest = canonical_root.join(MANIFEST);
     let ordinary = manifest.is_file()
         && fs::symlink_metadata(&manifest)?.is_file()
         && manifest.canonicalize()? == manifest;
     if !ordinary {
-        return Err(format!("Expected an ordinary {MANIFEST} at {}", root.display()).into());
+        return Err(format!(
+            "Expected an ordinary {MANIFEST} at {}",
+            canonical_root.display()
+        )
+        .into());
     }
     Ok(sdk_manifest::parse(&fs::read_to_string(manifest)?)?)
 }
