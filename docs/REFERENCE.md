@@ -38,11 +38,12 @@ jobs:
     uses: naviapps/rust-sdk-tooling/.github/workflows/check-sdk.yml@FULL_TOOLING_COMMIT_SHA
 ```
 
-| Input             | Options                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `platform`        | `all` (default), `macos` or `windows`. Windows runs x64 workspace tests.                                                                               |
-| `macos-versions`  | JSON array containing `"26"`, `"27"` or both. Defaults to `'["27"]'`.                                                                                  |
-| `macos-rust-only` | Defaults to `false` (install the SDK's mise tools). Set `true` to install only the Rust toolchain and components from the SDK's `rust-toolchain.toml`. |
+| Input                   | Options                                                                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`              | `all` (default), `macos` or `windows`. Windows runs x64 workspace tests.                                                                                   |
+| `macos-versions`        | JSON array containing `"26"`, `"27"` or both. Defaults to `'["27"]'`.                                                                                      |
+| `macos-rust-only`       | Defaults to `false` (install the SDK's mise tools). Set `true` to install only the Rust toolchain and components from the SDK's `rust-toolchain.toml`.     |
+| `macos-fetch-host-only` | Defaults to `false` (fetch dependencies for all targets). Set `true` when `check-source` builds for the host target and uses only its dependency metadata. |
 
 Pushes and pull requests also check documentation links. To reuse that check, call
 [check-docs.yml](../.github/workflows/check-docs.yml) at a full Tooling commit. Configure any

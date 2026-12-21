@@ -14,6 +14,10 @@ on:
         description: Install only Rust for the macOS source checks.
         type: boolean
         default: false
+      macos-fetch-host-only:
+        description: Fetch Rust dependencies for the macOS host target only.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,7 +64,14 @@ jobs:
           cache_key: "{{default}}-${{ matrix.macos }}-${{ env.DEVELOPER_DIR }}-${{ hashFiles('rust-toolchain.toml') }}"
           add_shims_to_path: false
       - name: Fetch Rust dependencies
-        run: mise exec -- cargo fetch --locked
+        env:
+          FETCH_HOST_ONLY: ${{ inputs.macos-fetch-host-only }}
+        run: |
+          if [ "$FETCH_HOST_ONLY" = true ]; then
+            mise exec -- cargo fetch --locked --target host-tuple
+          else
+            mise exec -- cargo fetch --locked
+          fi
       - name: Check SDK source
         run: mise run check-source
 
