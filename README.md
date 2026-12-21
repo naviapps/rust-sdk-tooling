@@ -7,10 +7,18 @@ packages from its installation guide.
 
 ## Use a pinned revision
 
-Install rustup and put Cargo's bin directory on `PATH`. You'll also need a linker for your host, such
-as the Xcode command-line tools on macOS, the Visual Studio C++ tools and Windows SDK on Windows, or
-a C toolchain on Linux. This example installs SDK Tooling at a full Git commit using its declared
-Rust version.
+Install rustup and put its Cargo bin directory first on `PATH` for the installation and examples
+below. On macOS and Linux, set it in your shell.
+
+```sh
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+```
+
+On Windows, put `%USERPROFILE%\.cargo\bin` first in your terminal's `Path`, using the `bin` directory
+under `CARGO_HOME` if you set it. You'll also need a linker for your host, such as the Xcode
+command-line tools on macOS, the Visual Studio C++ tools and Windows SDK on Windows, or a C toolchain
+on Linux.
+This example installs SDK Tooling at a full Git commit using its declared Rust version.
 
 ```sh
 rustup toolchain install 1.100.1 --profile minimal
