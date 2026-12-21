@@ -72,9 +72,10 @@ The [hosted dispatcher](#hosted-distribution) builds the CLI from `[tooling].rev
 ### Distribution in your CI
 
 To run the macOS plan in your SDK's own GitHub Actions workflow, use a job with `runs-on: macos-26`.
-Check out the SDK, select its Rust toolchain and install any tools the plan uses. Set up the CLI with the
-[pinned installation command](../README.md#use-a-pinned-revision), then run this step from the SDK
-checkout.
+Set `fetch-depth: 0` on the SDK checkout step if the plan runs
+[`rust-consumers`](#installed-rust-consumers). Select the SDK's Rust toolchain and install any
+tools the plan uses. Set up the CLI with the [pinned installation command](../README.md#use-a-pinned-revision),
+then run this step from the SDK checkout.
 
 ```yaml
 - name: Check SDK distribution
@@ -87,10 +88,14 @@ checkout.
 
 Put Git and the SDK's installed Rust toolchain on `PATH`. Use a clean Git checkout with a committed
 `Cargo.lock`, consumer declaration, fixture and `rust-toolchain.toml`. Pin the channel to a full Rust
-release number. Tooling creates an independent Cargo client for the SDK packages, resolves the SDK
-from an exact local Git mirror and runs the SDK-owned fixture with an absolute, empty data directory
-as its first argument. Relative paths for `--git-source`, `--git-dependency-source` and `--evidence`
-start at the selected SDK root.
+release number. The default Git source is the SDK checkout and requires complete history. For a
+shallow checkout, run `sdk-tooling rust-consumers --git-source PATH` with a full local Git source
+containing the same commit.
+
+Tooling creates an independent Cargo client for the SDK packages, resolves the SDK from an exact
+local Git mirror and runs the SDK-owned fixture with an absolute, empty data directory as its first
+argument. Relative paths for `--git-source`, `--git-dependency-source` and `--evidence` start at the
+selected SDK root.
 
 For a single `[checks.rust_consumers]` declaration, run:
 
