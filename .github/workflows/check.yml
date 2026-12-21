@@ -13,6 +13,41 @@ jobs:
   docs:
     if: github.event_name != 'workflow_dispatch'
     uses: ./.github/workflows/check-docs.yml
+  installed-cli:
+    name: Check installed CLI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install and run SDK Tooling from Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup show
+          toolchain="$(rustup show active-toolchain)"
+          export RUSTUP_TOOLCHAIN="${toolchain%% *}"
+
+          source="file://$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          fi
+          work="$(mktemp -d "$RUNNER_TEMP/sdk-tooling.XXXXXX")"
+          cd "$work"
+          cargo install --locked --git "$source" --rev "$GITHUB_SHA" --root "$work/install" sdk-tooling
+
+          cargo init --lib --vcs none example-sdk
+          cd example-sdk
+          cargo generate-lockfile --offline
+          cat > sdk-tooling.toml <<'TOML'
+          [distribution.linux]
+          commands = [["cargo", "test", "--workspace", "--locked", "--offline"]]
+          TOML
+          sdk_tooling="$work/install/bin/sdk-tooling"
+          "$sdk_tooling" --version
+          "$sdk_tooling" distribution plan
+          "$sdk_tooling" distribution check
   check:
     strategy:
       fail-fast: false
