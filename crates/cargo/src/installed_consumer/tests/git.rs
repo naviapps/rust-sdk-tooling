@@ -763,5 +763,15 @@ rust_inherited_notice = {{ package = "support", directory = "ThirdParty" }}
         assert!(lock.contains(&identity));
         assert!(lock.contains(OTHER_TARGET));
         assert!(!lock.contains(UNRELATED));
+        let metadata: serde_json::Value = serde_json::from_slice(
+            &fs::read(evidence.with_extension("cargo-metadata.json")).unwrap(),
+        )
+        .unwrap();
+        let packages = metadata["packages"].as_array().unwrap();
+        assert!(
+            packages
+                .iter()
+                .all(|package| package["name"] != "other-target")
+        );
     }
 }

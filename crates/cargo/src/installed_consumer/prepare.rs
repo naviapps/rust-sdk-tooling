@@ -240,7 +240,7 @@ pub(super) fn prepare(
     };
     let platform = target
         .map(Architecture::target)
-        .or_else(|| (!plan.modes.is_empty()).then_some(host_target).flatten())
+        .or(host_target)
         .map(str::to_owned);
     Ok(Request {
         delivery,

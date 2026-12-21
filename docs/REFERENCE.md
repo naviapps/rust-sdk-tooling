@@ -171,7 +171,8 @@ sdk-tooling rust-consumers
 Use canonical HTTPS URLs and full immutable revisions for Git dependencies reachable from the selected
 packages in `Cargo.lock`. Tooling checks each source's exact revision, tree and manifest identity from
 the isolated client. Select local delivery with the Git options above when the SDK uses additional
-Git dependencies. Initial registry resolution can fetch crates into the client's fresh Cargo home.
+Git dependencies. The client's lock covers all targets. Cargo fetches registry archives into the
+client's fresh Cargo home for the platform being verified.
 
 | Declaration                                                                             | Purpose                                                                                                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
