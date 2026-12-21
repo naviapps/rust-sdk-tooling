@@ -234,7 +234,6 @@ pub(super) fn prepare(
         dependency_sources,
         require_dependency_head: !explicit,
         locked,
-        inherited_notice: plan.inherited_notice,
         work_uri: file_uri(work)?,
         pins: plan.pins,
     };

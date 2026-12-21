@@ -18,7 +18,6 @@ mod git_build;
 mod git_checkout;
 #[cfg(feature = "consumer-checks")]
 mod git_consumer;
-mod git_notice;
 mod graph;
 mod inspection;
 #[cfg(feature = "consumer-checks")]
@@ -39,8 +38,6 @@ pub use git_build::{
     GitBuildRequest, GitNoticeRequest, VerifiedGitBuild, verify_git_build_sources,
     verify_git_build_sources_with_environment, verify_git_package_notices,
 };
-#[doc(hidden)]
-pub use git_notice::verify_inherited_notice;
 #[doc(hidden)]
 pub use graph::{
     DependencyGraph, DependencyPackage, acquire_locked_graph, select_locked_graph_from_metadata,

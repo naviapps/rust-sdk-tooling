@@ -25,10 +25,6 @@ pub(super) fn is_commit_id(revision: &str) -> bool {
             .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-pub(super) fn checkout_root(crate_dir: &Path, revision: &str) -> Result<PathBuf> {
-    checkout_root_in_environment(crate_dir, revision, Path::new("git"), None)
-}
-
 #[cfg(feature = "consumer-checks")]
 pub(super) fn checkout_root_with_git(
     crate_dir: &Path,
@@ -48,11 +44,10 @@ pub(super) fn checkout_root_in_environment(
         return Err("Git dependency requires a full immutable commit SHA".into());
     }
     let mismatch = "Git dependency differs from its locked revision";
-    let output = inspect_with_input(
+    let output = inspect_in_environment(
         crate_dir,
         "Git checkout identity",
         &["rev-parse", "--show-toplevel", "--verify", "HEAD^{commit}"],
-        None,
         git,
         environment,
     )?;
@@ -108,19 +103,14 @@ fn ordinary_directory(path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn check_clean(root: &Path) -> Result<()> {
-    check_clean_in_environment(root, None)
-}
-
 pub(super) fn check_clean_in_environment(
     root: &Path,
     environment: Option<&Environment>,
 ) -> Result<()> {
-    let status = inspect_with_input(
+    let status = inspect_in_environment(
         root,
         "Git worktree status",
         &["status", "--porcelain=v1", "--untracked-files=all", "-z"],
-        None,
         Path::new("git"),
         environment,
     )?;
@@ -150,46 +140,20 @@ pub(super) fn tree(
         arguments.push("--");
         arguments.extend_from_slice(paths);
     }
-    inspect_with_input(
+    inspect_in_environment(
         root,
         "Git source tree",
         &arguments,
-        None,
         Path::new("git"),
         environment,
     )
 }
 
 pub(super) fn top_level_tree(root: &Path, tree: &str) -> Result<Vec<u8>> {
-    inspect(
+    inspect_in_environment(
         root,
         "Git workspace notices",
         &["ls-tree", "-z", "--full-tree", tree],
-    )
-}
-
-pub(super) fn notice_tree(root: &Path, revision: &str, directory: &str) -> Result<Vec<u8>> {
-    inspect(
-        root,
-        "Git inherited notice tree",
-        &[
-            "--literal-pathspecs",
-            "ls-tree",
-            "-rtz",
-            "--full-tree",
-            revision,
-            "--",
-            directory,
-        ],
-    )
-}
-
-pub(super) fn cat_notice_blobs(root: &Path, input: Vec<u8>) -> Result<Vec<u8>> {
-    inspect_with_input(
-        root,
-        "Git inherited notice bytes",
-        &["cat-file", "--batch"],
-        Some(input),
         Path::new("git"),
         None,
     )
@@ -237,24 +201,19 @@ pub(super) fn committed_command(git: &Path, root: &Path) -> Command {
     command
 }
 
-fn inspect(root: &Path, operation: &str, arguments: &[&str]) -> Result<Vec<u8>> {
-    inspect_with_input(root, operation, arguments, None, Path::new("git"), None)
-}
-
-fn inspect_with_input(
+fn inspect_in_environment(
     root: &Path,
     operation: &str,
     arguments: &[&str],
-    input: Option<Vec<u8>>,
     git: &Path,
     environment: Option<&Environment>,
 ) -> Result<Vec<u8>> {
     let mut command = isolated_command_in_environment(git, root, environment);
     command.args(arguments);
     if environment.is_some() {
-        capture_owned(command, operation, input)
+        capture_owned(command, operation)
     } else {
-        capture(command, operation, input)
+        capture(command, operation, None)
     }
 }
 

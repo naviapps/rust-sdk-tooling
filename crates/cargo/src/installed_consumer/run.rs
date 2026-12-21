@@ -104,12 +104,6 @@ fn run(request: &Request, work: &Path, evidence: &mut Evidence) -> Result<()> {
     ]);
     let client = work.join("client");
     delivery.prepare(work)?;
-    if let Some((package, directory)) = &delivery.inherited_notice {
-        eprintln!(
-            "Inherited Git notice {directory} matches {package} at {}.",
-            delivery.dependencies[package].rev
-        );
-    }
 
     let command = |program: &Path| {
         let mut command = Command::new(program);

@@ -176,12 +176,11 @@ the isolated client. Select local delivery with the Git options above when the S
 Git dependencies. The client's lock covers all targets. Cargo fetches registry archives into the
 client's fresh Cargo home for the platform being verified.
 
-| Declaration                                                                             | Purpose                                                                                                                  |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `rust_git_dependencies = ["support-crate"]`                                             | Add a direct Git dependency to the fixture. Its pin must match the SDK's `workspace.dependencies` and `Cargo.lock`.      |
-| `rust_registry_dependencies = { serde = ["derive"] }`                                   | Add direct crates.io dependencies with their exact version from the SDK's lockfile and the given features.               |
-| `rust_inherited_notice = {package = "support-crate", directory = "ThirdParty/Example"}` | Compare the retained notice tree with the locked Git dependency. Both trees must match and include a nonempty `LICENSE`. |
-| `rust_excluded_package_affixes = [{prefix = "example-", suffix = "-internal"}]`         | Assert that the normal dependency graph contains no package matching both the prefix and suffix.                         |
+| Declaration                                                                     | Purpose                                                                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `rust_git_dependencies = ["support-crate"]`                                     | Add a direct Git dependency to the fixture. Its pin must match the SDK's `workspace.dependencies` and `Cargo.lock`. |
+| `rust_registry_dependencies = { serde = ["derive"] }`                           | Add direct crates.io dependencies with their exact version from the SDK's lockfile and the given features.          |
+| `rust_excluded_package_affixes = [{prefix = "example-", suffix = "-internal"}]` | Assert that the normal dependency graph contains no package matching both the prefix and suffix.                    |
 
 Use `[checks.rust_consumers.rust_modes.MODE]` for feature matrices, or
 `[checks.rust_consumers.PLAN.rust_modes.MODE]` in a named plan. Each mode declares the expected SDK
@@ -289,8 +288,9 @@ sdk-tooling registry-notices --package example-sdk --target aarch64-apple-darwin
 Repeat `--package` and `--target` to check the combined default-feature normal and build dependency
 graph. The command checks the original notices, lockfile checksums and corresponding archives with
 locked offline Cargo metadata. See [upstream notice inputs](NATIVE.md#upstream-notices) for crates
-whose archives lack the original notice. Git dependency notices can be verified through the
-[consumer declaration](#git-and-registry-rust-packages).
+whose archives lack the original notice. The
+[`verify_git_package_notices` library API](../crates/cargo/src/git_build.rs) captures original
+notices from locked Git checkouts.
 
 ## Hosted distribution
 

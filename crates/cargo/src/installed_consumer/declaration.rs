@@ -20,17 +20,9 @@ struct Declaration {
     rust_git_dependencies: Vec<String>,
     #[serde(default)]
     rust_registry_dependencies: BTreeMap<String, Vec<String>>,
-    rust_inherited_notice: Option<InheritedNotice>,
     rust_modes: Option<toml::Table>,
     #[serde(default)]
     rust_excluded_package_affixes: Vec<Affix>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct InheritedNotice {
-    package: String,
-    directory: String,
 }
 
 #[derive(Deserialize)]
@@ -60,7 +52,6 @@ pub(super) struct DeclaredPlan {
     pub(super) url: String,
     pub(super) dependencies: BTreeMap<String, Pin>,
     pub(super) repositories: BTreeMap<String, String>,
-    pub(super) inherited_notice: Option<(String, String)>,
     pub(super) modes: Vec<Selection>,
     pub(super) pins: Pins,
     pub(super) fixture_dependencies: String,
@@ -104,24 +95,6 @@ pub(super) fn read_plan(
             return Err("Each SDK Git URL needs one exact revision".into());
         }
     }
-    let inherited_notice = declaration
-        .rust_inherited_notice
-        .map(|notice| -> Result<_> {
-            if !dependencies.contains_key(&notice.package) {
-                return Err(
-                    "The inherited Git notice must select a locked Rust Git dependency".into(),
-                );
-            }
-            let relative = Path::new(&notice.directory);
-            if crate::git_build::tree_name(relative)? != notice.directory {
-                return Err(
-                    "rust_consumers.rust_inherited_notice.directory must be a canonical relative path"
-                        .into(),
-                );
-            }
-            Ok((notice.package, notice.directory))
-        })
-        .transpose()?;
     let registry = registry_pins(lock, declaration.rust_registry_dependencies)?;
     let modes = select_modes(
         declaration.rust_modes,
@@ -155,7 +128,6 @@ pub(super) fn read_plan(
         url: declaration.git_url,
         dependencies,
         repositories,
-        inherited_notice,
         modes,
         pins,
         fixture_dependencies,
@@ -413,7 +385,6 @@ git_url = "https://example.org/team/sdk.git"
 rust_packages = ["example-sdk", "example-codec"]
 rust_git_dependencies = ["support"]
 rust_registry_dependencies = {tokio = ["rt"]}
-rust_inherited_notice = {package = "support", directory = "ThirdParty/Example"}
 rust_excluded_package_affixes = [{prefix = "example-", suffix = "-ffi"}]
 [checks.rust_consumers.rust_modes.base]
 packages = ["example-sdk"]
@@ -437,10 +408,6 @@ required_features = {example-codec = ["compress"]}
         );
         assert_eq!(plan.pins.registry["tokio"].version, "=1.49.0");
         assert_eq!(plan.pins.registry["tokio"].features, ["rt"]);
-        assert_eq!(
-            plan.inherited_notice,
-            Some(("support".into(), "ThirdParty/Example".into()))
-        );
         let fixture: toml::Table = toml::from_str(&plan.fixture_dependencies).unwrap();
         let dependencies = &fixture["dependencies"];
         assert_eq!(

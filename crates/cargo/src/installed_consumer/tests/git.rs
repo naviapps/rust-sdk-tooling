@@ -350,7 +350,6 @@ fn main() {
         dependency_sources: None,
         require_dependency_head: false,
         locked: None,
-        inherited_notice: None,
         work_uri: format!("{work_uri}/occupied"),
         pins,
     };
@@ -601,7 +600,6 @@ fn installs_the_same_external_git_package_from_explicit_host_and_locked_sources(
         ),
     );
     write(&dependency, "src/lib.rs", "pub const SUPPORT: u8 = 7;\n");
-    write(&dependency, "ThirdParty/LICENSE", "Fixture license\n");
     git(
         &dependency,
         &["init", "--quiet", "--object-format=sha1", "--template="],
@@ -641,13 +639,11 @@ support = {{ git = "{DEPENDENCY}", rev = "{pinned}" }}
         ),
     );
     write(&sdk, "unrelated/src/lib.rs", "");
-    write(&sdk, "ThirdParty/LICENSE", "Fixture license\n");
     let manifest = format!(
         r#"
 [checks.rust_consumers]
 git_url = "{ORIGIN}"
 rust_packages = ["example"]
-rust_inherited_notice = {{ package = "support", directory = "ThirdParty" }}
 "#
     );
     write(&sdk, "sdk-tooling.toml", &manifest);

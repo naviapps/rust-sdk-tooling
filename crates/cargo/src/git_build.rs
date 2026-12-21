@@ -512,7 +512,7 @@ fn capture_checkout(
     Ok(captured)
 }
 
-pub(super) fn check_blob(bytes: &[u8], digest: &str) -> Result<()> {
+fn check_blob(bytes: &[u8], digest: &str) -> Result<()> {
     let mut blob = Sha1::new();
     blob.update(format!("blob {}\0", bytes.len()));
     blob.update(bytes);
@@ -600,7 +600,7 @@ fn explicit_paths(names: &[String]) -> Result<BTreeSet<String>> {
         .collect()
 }
 
-pub(super) fn inventory(root: &Path, directory: &Path, names: &mut BTreeSet<String>) -> Result<()> {
+fn inventory(root: &Path, directory: &Path, names: &mut BTreeSet<String>) -> Result<()> {
     let mut directories = vec![directory.to_owned()];
     while let Some(directory) = directories.pop() {
         for entry in fs::read_dir(root.join(&directory))? {

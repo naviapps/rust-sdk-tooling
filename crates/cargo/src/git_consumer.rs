@@ -5,7 +5,6 @@ use crate::{
     installed_consumer::fixture_git,
     is_link, read_workspace_lock,
     remote::require_canonical_git_url,
-    verify_inherited_notice,
 };
 use serde::Deserialize;
 use std::{
@@ -28,7 +27,6 @@ pub(super) struct Delivery {
     pub(super) dependency_sources: Option<BTreeMap<String, PathBuf>>,
     pub(super) require_dependency_head: bool,
     pub(super) locked: Option<LockedDonors>,
-    pub(super) inherited_notice: Option<(String, String)>,
     pub(super) work_uri: String,
     pub(super) pins: crate::installed_consumer::Pins,
 }
@@ -124,12 +122,6 @@ impl Delivery {
         {
             return Err("Expected a local file URI for the Rust consumer workspace".into());
         }
-        if let Some((package, _)) = &self.inherited_notice
-            && !self.dependencies.contains_key(package)
-        {
-            return Err("Select an additional Git dependency for the inherited notice".into());
-        }
-
         let locked;
         let sources = match (&self.dependency_sources, &self.locked) {
             (Some(sources), None) => sources,
@@ -168,20 +160,9 @@ impl Delivery {
                 None,
                 self.require_dependency_head || self.locked.is_some(),
             )?;
-            if let Some((package, directory)) = &self.inherited_notice
-                && &self.dependencies[package].git == url
-            {
-                verify_inherited_notice(
-                    &self.producer_root,
-                    &self.revision,
-                    &work.join(&name),
-                    revision,
-                    directory,
-                )?;
-            }
             writeln!(rewrites, "[url \"{work_uri}/{name}\"]\n  insteadOf = {url}")?;
         }
-        // Publish the rewrites only after every mirror and inherited notice is admitted.
+        // Write the rewrites only after all mirrors pass validation.
         OpenOptions::new()
             .write(true)
             .create_new(true)

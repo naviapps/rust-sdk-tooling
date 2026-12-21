@@ -18,12 +18,8 @@ pub(super) fn capture(
     capture_with_timeout(command, operation, input, TIMEOUT, None, false)
 }
 
-pub(super) fn capture_owned(
-    command: Command,
-    operation: &str,
-    input: Option<Vec<u8>>,
-) -> Result<Vec<u8>> {
-    capture_with_timeout(command, operation, input, TIMEOUT, None, true)
+pub(super) fn capture_owned(command: Command, operation: &str) -> Result<Vec<u8>> {
+    capture_with_timeout(command, operation, None, TIMEOUT, None, true)
 }
 
 pub(super) fn capture_limited(command: Command, operation: &str, limit: u64) -> Result<Vec<u8>> {
