@@ -211,11 +211,11 @@ For a single `[checks.windows_rust]` declaration, run:
 sdk-tooling windows-rust
 ```
 
-For `[checks.windows_rust.windows]`, select that plan by name. Add `--desktop` when the plan
+For `[checks.windows_rust.window-management]`, select that plan by name. Add `--desktop` when the plan
 declares a desktop fixture and the worker supports it:
 
 ```powershell
-sdk-tooling windows-rust --plan windows --desktop
+sdk-tooling windows-rust --plan window-management --desktop
 ```
 
 The check runs a locked Cargo fetch, offline Clippy and tests for x64, and the declared fixture build
@@ -245,7 +245,7 @@ Choose executable paths relative to the x64 target directory, such as `release/m
 The Desktop Automation checkout configures its window management fixtures this way.
 
 ```toml
-[checks.windows_rust.windows]
+[checks.windows_rust.window-management]
 name = "window-management-windows"
 check = ["--package=window-management", "--package=window-management-windows"]
 build = ["--package=window-management-windows", "--examples"]
