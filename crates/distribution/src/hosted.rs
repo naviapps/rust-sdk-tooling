@@ -21,6 +21,7 @@ const NULL_DEVICE: &str = "nul";
 const NULL_DEVICE: &str = "/dev/null";
 
 const REPOSITORY_VARIABLES: &str = include_str!("../../git-repository-variables.txt");
+const TOOLING_TARGET_DIR: &str = "SDK_TOOLING_TARGET_DIR";
 const EXCLUDED_VARIABLES: &[&str] = &[
     "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
     "ACTIONS_ID_TOKEN_REQUEST_URL",
@@ -32,6 +33,7 @@ const EXCLUDED_VARIABLES: &[&str] = &[
     "GITHUB_TOKEN",
     "MISE_GITHUB_TOKEN",
     "SDK_TOOLING",
+    TOOLING_TARGET_DIR,
     "SSH_ASKPASS",
     "SSH_AUTH_SOCK",
 ];
@@ -527,6 +529,12 @@ fn pinned_cli(tooling: &Path, environment: &Environment) -> Result<OsString, Err
         "--manifest-path",
     ]);
     arguments.push(manifest.into_os_string());
+    if let Some(target_dir) = env::var_os(TOOLING_TARGET_DIR) {
+        if !Path::new(&target_dir).is_absolute() {
+            return Err("SDK_TOOLING_TARGET_DIR must be absolute".into());
+        }
+        arguments.extend(["--target-dir".into(), target_dir]);
+    }
     let output = capture(tooling, environment, &arguments)?;
     let mut executables = Vec::new();
     for line in std::str::from_utf8(&output)?.lines() {
@@ -639,6 +647,7 @@ mod tests {
             ("UNRELATED_SECRET", "fixture"),
             ("VM_RUNNER_SOURCE_COMMIT", "wrong"),
             ("NAVI_CI_ARTIFACTS_DIR", "wrong"),
+            (TOOLING_TARGET_DIR, "tooling-target"),
         ]
         .map(|(key, value)| (key.into(), value.into()));
         let environment = child_environment(input, &revision);
@@ -651,6 +660,7 @@ mod tests {
             "UNRELATED_SECRET",
             "VM_RUNNER_SOURCE_COMMIT",
             "NAVI_CI_ARTIFACTS_DIR",
+            TOOLING_TARGET_DIR,
         ] {
             assert!(!environment.contains_key(OsStr::new(name)));
         }

@@ -104,8 +104,10 @@ jobs:
         working-directory: dispatcher
         env:
           SDK_TOOLING_ROOT: ${{ matrix.tooling-revision == github.sha && '../dispatcher' || '../sdk-tooling' }}
+          SDK_TOOLING_TARGET_DIR: ${{ runner.temp }}/sdk-tooling-target
         run: |
-          cargo run --quiet --locked --target host-tuple --config profile.dev.debug=0 --config profile.dev.incremental=false \
+          cargo run --quiet --locked --target host-tuple --target-dir "$SDK_TOOLING_TARGET_DIR" \
+            --config profile.dev.debug=0 --config profile.dev.incremental=false \
             -p sdk-distribution -- hosted --root ../sdk "$SDK_PLATFORM" "$SDK_NAME" "$SDK_REVISION" --tooling "$SDK_TOOLING_ROOT"
 
       - name: Upload Windows native builds and acceptance evidence
