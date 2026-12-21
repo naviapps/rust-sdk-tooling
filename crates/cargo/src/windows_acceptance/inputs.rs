@@ -1,7 +1,5 @@
 use super::relative_path;
-use crate::{
-    Result, hash_file, is_link, native_outputs::native_output_inventory, sha256_hex, workspace,
-};
+use crate::{Result, hash_file, is_link, regular_file_matches, sha256_hex, workspace};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -58,16 +56,31 @@ impl ConsumerEvidence {
 }
 
 fn consumer_hashes(directory: &Path) -> Result<BTreeMap<String, String>> {
-    let inventory = native_output_inventory(directory)?;
-    if !inventory.links.is_empty()
-        || inventory
-            .files
-            .keys()
-            .any(|name| name.contains('/') || relative_path(name).is_err())
-    {
-        return Err("Windows Rust consumer evidence requires ordinary sidecar files".into());
+    let invalid = "Windows Rust consumer evidence requires ordinary sidecar files";
+    let mut hashes = BTreeMap::new();
+    let mut pending = vec![directory.to_owned()];
+    while let Some(parent) = pending.pop() {
+        for entry in parent.read_dir()? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name = name.to_str().ok_or(invalid)?;
+            let path = entry.path();
+            let metadata = path.symlink_metadata()?;
+            // Empty directories are allowed. Receipt sidecars live directly in the root.
+            if metadata.is_dir() && !is_link(&metadata) {
+                pending.push(path);
+            } else if parent == directory
+                && relative_path(name).is_ok()
+                && regular_file_matches(&path, &path)?
+            {
+                let (_, digest) = hash_file(File::open(path)?)?;
+                hashes.insert(name.to_owned(), hex::encode(digest));
+            } else {
+                return Err(invalid.into());
+            }
+        }
     }
-    Ok(inventory.files)
+    Ok(hashes)
 }
 
 pub(super) struct FixtureInventory {
@@ -455,6 +468,8 @@ mod tests {
         let output = root.join("output");
         fs::create_dir(directory).unwrap();
         fs::create_dir(&output).unwrap();
+        let nested = directory.join("nested/empty");
+        fs::create_dir_all(&nested).unwrap();
         let files = [
             (CONSUMER_REPORT, r#"{"state":"passed"}"#),
             ("rust-consumer.Cargo.lock", "retained lock"),
@@ -465,6 +480,17 @@ mod tests {
             fs::write(directory.join(name), contents).unwrap();
         }
         let evidence = ConsumerEvidence::capture(&root).unwrap();
+        let nested_sidecar = nested.join("nested.json");
+        fs::write(&nested_sidecar, b"unexpected nested sidecar").unwrap();
+        assert!(ConsumerEvidence::capture(&root).is_err());
+        assert_eq!(
+            evidence
+                .stage(&output, "fixture.json")
+                .unwrap_err()
+                .to_string(),
+            CONSUMER_CHANGED
+        );
+        fs::remove_file(nested_sidecar).unwrap();
         let extra = directory.join("rust-consumer.extra.cargo-metadata.json");
         fs::write(&extra, b"extra metadata").unwrap();
         assert_eq!(
@@ -520,7 +546,13 @@ mod tests {
         assert!(ConsumerEvidence::capture(&linked).is_err());
         let report = consumer_report(&root);
         fs::create_dir(report.parent().unwrap()).unwrap();
-        symlink(actual.join("child/result.json"), report).unwrap();
+        symlink(actual.join("child/result.json"), &report).unwrap();
+        assert!(ConsumerEvidence::capture(&root).is_err());
+        fs::remove_file(&report).unwrap();
+        fs::write(&report, br#"{"state":"passed"}"#).unwrap();
+        let nested = report.parent().unwrap().join("nested");
+        fs::create_dir(&nested).unwrap();
+        symlink("missing", nested.join("dangling")).unwrap();
         assert!(ConsumerEvidence::capture(&root).is_err());
         symlink(&linked, actual.join("target")).unwrap();
         let error = rust_inputs(&root, &["actual".into()]).unwrap_err();

@@ -23,8 +23,6 @@ mod graph;
 mod inspection;
 #[cfg(feature = "consumer-checks")]
 mod installed_consumer;
-#[cfg(any(feature = "consumer-checks", test))]
-mod native_outputs;
 mod remote;
 mod retained;
 #[cfg(feature = "consumer-checks")]
