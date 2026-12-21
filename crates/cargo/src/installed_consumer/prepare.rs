@@ -83,7 +83,8 @@ pub(super) fn prepare(
     let mut git = git_checkout::isolated_command(Path::new("git"), root);
     git.args(["cat-file", "blob", &format!("{revision}:Cargo.lock")]);
     let lock = Lock::parse(&capture(git, "Committed SDK Cargo.lock", None)?)?;
-    let plan = read_plan(root, &revision, &lock, options.plan.as_deref())?;
+    let name = options.plan.as_deref();
+    let plan = read_plan(root, &revision, &lock, name)?;
     let target = options.windows_architecture;
     let host = target
         .map(|target| {
@@ -217,7 +218,7 @@ pub(super) fn prepare(
     } else {
         None
     };
-    fixture(root, work, options.plan.as_deref())?;
+    fixture(root, work, name, &plan.fixture_dependencies)?;
     let source = options
         .git_source
         .as_deref()
@@ -236,7 +237,6 @@ pub(super) fn prepare(
         inherited_notice: plan.inherited_notice,
         work_uri: file_uri(work)?,
         pins: plan.pins,
-        optional: plan.optional,
     };
     let platform = target
         .map(Architecture::target)
@@ -561,7 +561,7 @@ fn local_file_uri(uri: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn fixture(root: &Path, work: &Path, name: Option<&str>) -> Result<()> {
+fn fixture(root: &Path, work: &Path, name: Option<&str>, dependencies: &str) -> Result<()> {
     let mut source = root.to_owned();
     for part in ["fixtures", "consumers", "rust"].into_iter().chain(name) {
         source.push(part);
@@ -574,9 +574,10 @@ fn fixture(root: &Path, work: &Path, name: Option<&str>) -> Result<()> {
     }
     let client = work.join("client");
     fs::create_dir(&client)?;
-    let manifest = fixture_header(&source)?;
+    let header = fixture_header(&source)?;
     // Copy only the fixture-owned source tree, never its developer Cargo state.
     copy_fixture(&source.join("src"), &client.join("src"))?;
+    let manifest = format!("{header}\n\n{dependencies}");
     fs::write(client.join("Cargo.toml"), manifest)?;
     Ok(())
 }

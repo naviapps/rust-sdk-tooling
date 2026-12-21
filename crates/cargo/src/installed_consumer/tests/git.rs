@@ -353,7 +353,6 @@ fn main() {
         inherited_notice: None,
         work_uri: format!("{work_uri}/occupied"),
         pins,
-        optional: BTreeSet::from(["rendering".into()]),
     };
     let occupied = root.join("occupied");
     let existing_config = "[core]\n\tlongpaths = true\n";
@@ -371,7 +370,8 @@ fn main() {
     );
 
     delivery.work_uri = work_uri.clone();
-    let dependencies = fixture_dependencies(&delivery.pins, &delivery.optional).unwrap();
+    let dependencies =
+        fixture_dependencies(&delivery.pins, &BTreeSet::from(["rendering".into()])).unwrap();
     delivery.prepare(&root).unwrap();
     assert_eq!(
         git(&["ls-remote", "--get-url", ORIGIN]).trim(),

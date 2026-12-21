@@ -1,6 +1,5 @@
 use super::{
-    Mode, ascii_name, evidence::Evidence, fixture_dependencies, select_executable, verify_lock,
-    verify_metadata,
+    Mode, ascii_name, evidence::Evidence, select_executable, verify_lock, verify_metadata,
 };
 use crate::{Result, git_consumer::Delivery};
 use std::{
@@ -104,11 +103,7 @@ fn run(request: &Request, work: &Path, evidence: &mut Evidence) -> Result<()> {
         ("CARGO_NET_GIT_FETCH_WITH_CLI".into(), "true".into()),
     ]);
     let client = work.join("client");
-    let manifest_path = client.join("Cargo.toml");
-    let manifest = fs::read_to_string(&manifest_path)?;
-    let dependencies = fixture_dependencies(&delivery.pins, &delivery.optional)?;
     delivery.prepare(work)?;
-    fs::write(manifest_path, format!("{manifest}\n\n{dependencies}"))?;
     if let Some((package, directory)) = &delivery.inherited_notice {
         eprintln!(
             "Inherited Git notice {directory} matches {package} at {}.",

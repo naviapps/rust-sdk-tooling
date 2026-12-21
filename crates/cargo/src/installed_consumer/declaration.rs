@@ -63,7 +63,7 @@ pub(super) struct DeclaredPlan {
     pub(super) inherited_notice: Option<(String, String)>,
     pub(super) modes: Vec<Selection>,
     pub(super) pins: Pins,
-    pub(super) optional: BTreeSet<String>,
+    pub(super) fixture_dependencies: String,
 }
 
 pub(super) fn read_plan(
@@ -150,8 +150,7 @@ pub(super) fn read_plan(
         registry,
         git_sources: dependencies.values().map(Pin::identity).collect(),
     };
-    // Validate the same dependency declarations before any source delivery.
-    super::fixture_dependencies(&pins, &optional)?;
+    let fixture_dependencies = super::fixture_dependencies(&pins, &optional)?;
     Ok(DeclaredPlan {
         url: declaration.git_url,
         dependencies,
@@ -159,7 +158,7 @@ pub(super) fn read_plan(
         inherited_notice,
         modes,
         pins,
-        optional,
+        fixture_dependencies,
     })
 }
 
@@ -442,7 +441,13 @@ required_features = {example-codec = ["compress"]}
             plan.inherited_notice,
             Some(("support".into(), "ThirdParty/Example".into()))
         );
-        assert_eq!(plan.optional, BTreeSet::from(["example-codec".to_owned()]));
+        let fixture: toml::Table = toml::from_str(&plan.fixture_dependencies).unwrap();
+        let dependencies = &fixture["dependencies"];
+        assert_eq!(
+            dependencies["example-codec"]["optional"].as_bool(),
+            Some(true)
+        );
+        assert!(dependencies["example-sdk"].get("optional").is_none());
         assert_eq!(
             plan.modes
                 .iter()

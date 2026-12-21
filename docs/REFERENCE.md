@@ -157,13 +157,13 @@ fn main() {
 }
 ```
 
-Commit the sample SDK from the newly initialized repository. Add the required `Cargo.lock` even if
-your global Git ignore rules exclude it. The example commit uses its local hook path and an example
-identity. On success, the CLI prints the exact SDK commit and tree.
+Commit the sample SDK from the newly initialized repository. Stage the example files explicitly so
+the fixture and lockfile are included when global Git ignore rules match them. The example commit
+uses its local hook path and an example identity. On success, the CLI prints the exact SDK commit
+and tree.
 
 ```text
-git add .
-git add --force Cargo.lock
+git add --force .gitignore Cargo.toml Cargo.lock rust-toolchain.toml sdk-tooling.toml src/lib.rs fixtures/consumers/rust/src/main.rs
 git -c core.hooksPath=.git/hooks -c "user.name=SDK Example" -c user.email=sdk-example@example.invalid -c commit.gpgSign=false commit -m "Add SDK consumer fixture"
 sdk-tooling rust-consumers
 ```

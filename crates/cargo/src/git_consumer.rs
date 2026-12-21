@@ -31,7 +31,6 @@ pub(super) struct Delivery {
     pub(super) inherited_notice: Option<(String, String)>,
     pub(super) work_uri: String,
     pub(super) pins: crate::installed_consumer::Pins,
-    pub(super) optional: BTreeSet<String>,
 }
 
 pub(super) struct LockedDonors {
