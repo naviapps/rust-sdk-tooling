@@ -61,14 +61,51 @@ fn empty_skipped_and_failed_summaries_do_not_pass() {
             "expectedFailures": 0,
             "totalTestCount": passed + failed + skipped
         });
-        assert!(
-            run(&[], false, value, None)
-                .unwrap_err()
-                .to_string()
-                .contains("No successful")
-        );
+        for selectors in [&[][..], &["Example*"][..]] {
+            assert!(
+                run(selectors, false, value.clone(), None)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("No successful")
+            );
+        }
     }
     run(&[], false, summary(), None).unwrap();
+}
+
+#[test]
+fn unsuccessful_summaries_report_missing_literal_selectors() {
+    let missing = "ExampleUITests/Workflows/testMissing";
+    let skipped = "ExampleUITests/Workflows/testSkipped";
+    let mut empty = summary();
+    empty["passedTests"] = json!(0);
+    empty["totalTestCount"] = json!(0);
+    let mut all_skipped = empty.clone();
+    all_skipped["skippedTests"] = json!(1);
+    all_skipped["totalTestCount"] = json!(1);
+    let cases = [test_case(skipped, "Skipped")];
+
+    for (summary, cases, names) in [
+        (empty, &[][..], format!("{missing}, {skipped}")),
+        (all_skipped.clone(), cases.as_slice(), missing.to_owned()),
+    ] {
+        let message = run(&[missing, skipped], false, summary, Some(cases))
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            message,
+            format!("Requested XCTest cases are missing from results in fixture.xcresult: {names}")
+        );
+    }
+
+    let message = run(&[skipped], false, all_skipped.clone(), Some(&cases))
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("No successful"));
+    let message = run(&[skipped], true, all_skipped, Some(&cases))
+        .unwrap_err()
+        .to_string();
+    assert!(message.contains("did not pass") && message.contains(skipped));
 }
 
 #[test]

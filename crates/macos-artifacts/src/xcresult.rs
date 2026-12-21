@@ -98,11 +98,6 @@ pub fn verify(
         .filter(|path| require_passed_methods && path.len() == 3)
         .cloned()
         .collect::<BTreeSet<_>>();
-    let successful = summary.passed();
-    let no_pass = || format!("No successful XCTest run in {}", bundle.display());
-    if !successful && required.is_empty() {
-        return Err(no_pass().into());
-    }
     if !expected.is_empty() {
         let error = format!(
             "Requested XCTest cases are missing from results in {}",
@@ -143,8 +138,8 @@ pub fn verify(
             return Err(format!("{error}: {}", names(expected)).into());
         }
     }
-    if !successful {
-        return Err(no_pass().into());
+    if !summary.passed() {
+        return Err(format!("No successful XCTest run in {}", bundle.display()).into());
     }
     Ok(())
 }
