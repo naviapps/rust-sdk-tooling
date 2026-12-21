@@ -1,5 +1,5 @@
 [package]
-name = "sdk-cargo-registry"
+name = "sdk-cargo"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

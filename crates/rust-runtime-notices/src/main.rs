@@ -1,4 +1,6 @@
-use sdk_rust_runtime::{LIBRARY_NOTICE, Result, read_compiler, read_retained_in, retain_notices};
+use sdk_rust_runtime_notices::{
+    LIBRARY_NOTICE, Result, read_compiler, read_retained_in, retain_notices,
+};
 use serde_json::json;
 use std::{env, ffi::OsStr, io, path::Path, process::ExitCode};
 
@@ -11,7 +13,7 @@ fn run() -> Result<()> {
             retain_notices(&root, Path::new(directory), source)
         }
         [directory, rustc] => capture(&root, Path::new(directory), rustc),
-        _ => Err("Usage: sdk-rust-runtime <relative-notice-directory> <rustc> | retain <relative-notice-directory> <verified-source|--verify>".into()),
+        _ => Err("Usage: sdk-rust-runtime-notices <relative-notice-directory> <rustc> | retain <relative-notice-directory> <verified-source|--verify>".into()),
     }
 }
 

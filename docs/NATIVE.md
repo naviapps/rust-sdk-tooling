@@ -7,7 +7,7 @@ macOS inspection. Use this guide at the revision you pin.
 
 ```toml
 [dependencies]
-sdk-macos-inspector = { git = "https://github.com/naviapps/rust-sdk-tooling.git", rev = "FULL_TOOLING_COMMIT_SHA" }
+sdk-macos-artifacts = { git = "https://github.com/naviapps/rust-sdk-tooling.git", rev = "FULL_TOOLING_COMMIT_SHA" }
 ```
 
 The application defines the product, ABI, supported targets, receipts and publication. When a product
@@ -15,18 +15,18 @@ receipt needs to replay verification with exact source bytes, retain the relevan
 [native source catalog](../resources/native-sources.json) at the same pin. Use an ordinary Cargo
 Git dependency for linked code.
 
-| Task                                                          | Crate or command                                                                      |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Generate a C header and module map from Rust                  | [sdk-c-declarations](#generated-c-declarations)                                       |
-| Assemble or verify a universal macOS framework                | [sdk-macos-inspector](#macos-assembly-and-inspection)                                 |
-| Verify a saved XCTest result bundle                           | [sdk-macos-inspector with the `xcresult` feature](#xctest-results)                    |
-| Inspect a DLL, select MSVC tools or capture a Windows fixture | [sdk-windows-pe and sdk-windows-capture](#windows-dlls-and-capture)                   |
-| Verify and collect original dependency or compiler notices    | [sdk-cargo-registry](#upstream-notices) and [sdk-rust-runtime](#rust-runtime-notices) |
+| Task                                                          | Crate or command                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Generate a C header and module map from Rust                  | [sdk-c-declarations](#generated-c-declarations)                                      |
+| Assemble or verify a universal macOS framework                | [sdk-macos-artifacts](#macos-assembly-and-inspection)                                |
+| Verify a saved XCTest result bundle                           | [sdk-macos-artifacts with the `xcresult` feature](#xctest-results)                   |
+| Inspect a DLL, select MSVC tools or capture a Windows fixture | [sdk-windows-pe and sdk-windows-capture](#windows-dlls-and-capture)                  |
+| Verify and collect original dependency or compiler notices    | [sdk-cargo](#upstream-notices) and [sdk-rust-runtime-notices](#rust-runtime-notices) |
 
 To install a standalone helper, substitute its Cargo package name in the
 [pinned install command](../README.md#use-a-pinned-revision). The Cargo package and binary share a
-name for `sdk-c-declarations`, `sdk-macos-inspector`,
-`sdk-windows-pe`, `sdk-cargo-registry` and `sdk-rust-runtime`.
+name for `sdk-c-declarations`, `sdk-macos-artifacts`,
+`sdk-windows-pe`, `sdk-cargo` and `sdk-rust-runtime-notices`.
 
 Run the installed helper from the directory required by its command. From a Tooling checkout,
 use `cargo run --locked -p PACKAGE --bin BINARY -- ARGS` to run the same helper, or
@@ -70,7 +70,7 @@ it writes staged files.
 
 ## macOS assembly and inspection
 
-On macOS with Xcode, call [`assemble_xcframework`](../crates/macos-inspector/src/lib.rs) with the
+On macOS with Xcode, call [`assemble_xcframework`](../crates/macos-artifacts/src/lib.rs) with the
 verified arm64 and x86_64 dylibs, a module name, `FrameworkMembers`, and the selected child process
 environment. The members contain named header bytes, the module map, plist and notices. Supply a new
 output path and absolute ordinary staging and output parent directories. The helper combines and
@@ -83,7 +83,7 @@ to check its arm64 and x86_64 Mach-O executable slices. Use the platform's code 
 for signature and trust checks. `dylib_dependencies` reads declared Mach-O dylib dependencies. Enable
 `source-bytes` to compare linked inspector inputs with sources kept in a product receipt.
 
-The standalone `sdk-macos-inspector` helper can assemble a framework or verify its ABI.
+The standalone `sdk-macos-artifacts` helper can assemble a framework or verify its ABI.
 
 ```text
 --assemble-xcframework OUTPUT WORK MODULE ARM64 X86_64 [HEADER ...]
@@ -99,7 +99,7 @@ product's own input and artifact inventory and verify the staged and published b
 
 ### XCTest results
 
-Enable `xcresult` on `sdk-macos-inspector` and call `xcresult::verify_bundle` to read a saved bundle
+Enable `xcresult` on `sdk-macos-artifacts` and call `xcresult::verify_bundle` to read a saved bundle
 with Xcode's `xcresulttool`. The run must contain a passing test and zero failures. Supply literal
 `TARGET`, `TARGET/SUITE` or `TARGET/SUITE/METHOD` selectors to check that they appear and set
 `require_passed_methods` to check that each selected method passed. Let Xcode expand wildcard and
@@ -137,7 +137,7 @@ The caller owns DPI, bounds, window identity and output encoding.
 
 ## Upstream notices
 
-Use [`sdk-cargo-registry`](../crates/cargo-registry/src/lib.rs) to select a locked dependency graph
+Use [`sdk-cargo`](../crates/cargo/src/lib.rs) to select a locked dependency graph
 and verify the sources and notices that go into the distribution.
 
 - `acquire_locked_graph` runs locked offline Cargo metadata for the selected workspace package names
@@ -175,14 +175,14 @@ commit or a separately pinned authoritative source. Document its provenance. Put
 An archived notice takes precedence. Remove stale records and files when the graph changes. Run
 [`sdk-tooling registry-notices`](REFERENCE.md#registry-notices) for the usual workspace check.
 
-The standalone `sdk-cargo-registry` helper supports applications that already have package identities
+The standalone `sdk-cargo` helper supports applications that already have package identities
 or Cargo metadata. Run it from the workspace root using the operation you need.
 
-| Command                                                     | Interface                                                                                                                                                                                                                               |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sdk-cargo-registry < packages.json`                        | Verify the locked notices including originals retained under `ThirdParty`. Input is an array of package objects with `name`, `version`, `source` and `manifest_path`.                                                                   |
-| `sdk-cargo-registry capture NOTICE_DIR < packages.json`     | Verify the same selection with a workspace-relative notice directory and return JSON maps of generated and retained files with hex-encoded bytes.                                                                                       |
-| `sdk-cargo-registry verify-selected-notices < request.json` | Verify a selected graph from a [graph request](../crates/cargo-registry/src/graph.rs). Supply a `selections` array with one `roots` and `targets` entry, and either Cargo metadata by target or a `cargo_metadata` command environment. |
+| Command                                            | Interface                                                                                                                                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sdk-cargo < packages.json`                        | Verify the locked notices including originals retained under `ThirdParty`. Input is an array of package objects with `name`, `version`, `source` and `manifest_path`.                                                          |
+| `sdk-cargo capture NOTICE_DIR < packages.json`     | Verify the same selection with a workspace-relative notice directory and return JSON maps of generated and retained files with hex-encoded bytes.                                                                              |
+| `sdk-cargo verify-selected-notices < request.json` | Verify a selected graph from a [graph request](../crates/cargo/src/graph.rs). Supply a `selections` array with one `roots` and `targets` entry, and either Cargo metadata by target or a `cargo_metadata` command environment. |
 
 ### Read exact Git source bytes
 
@@ -193,7 +193,7 @@ and name any permitted executable files. Reads use the local object database
 and are limited to a 4 MiB file inventory and a 32 MiB blob batch.
 
 ```rust
-use sdk_cargo_registry::{Result, committed_git};
+use sdk_cargo::{Result, committed_git};
 use std::{collections::BTreeSet, path::Path};
 
 fn read_manifest(repository: &Path, revision: &str) -> Result<Vec<u8>> {
@@ -212,7 +212,7 @@ fn read_manifest(repository: &Path, revision: &str) -> Result<Vec<u8>> {
 
 ## Rust runtime notices
 
-[`sdk-rust-runtime`](../crates/rust-runtime/src/lib.rs) verifies the compiler report, sysroot and
+[`sdk-rust-runtime-notices`](../crates/rust-runtime-notices/src/lib.rs) verifies the compiler report, sysroot and
 `COPYRIGHT-library.html` against a retained Rust release. If the product has a `ThirdParty/Rust`
 snapshot, it must be complete. Otherwise a matching [bundled snapshot](../resources/rust-notices/)
 is selected from `rust-toolchain.toml`. Use `read_retained_in`, `read_bundled_manifest`,
@@ -224,9 +224,9 @@ from the checksum-verified compiler archive's `rustc/share/doc/rust` directory. 
 root, use the built helper on `PATH` to retain the snapshot, verify it or check a compiler.
 
 ```sh
-sdk-rust-runtime retain ThirdParty /absolute/path/to/verified-rust-source
-sdk-rust-runtime retain ThirdParty --verify
-sdk-rust-runtime ThirdParty /absolute/path/to/rustc
+sdk-rust-runtime-notices retain ThirdParty /absolute/path/to/verified-rust-source
+sdk-rust-runtime-notices retain ThirdParty --verify
+sdk-rust-runtime-notices ThirdParty /absolute/path/to/rustc
 ```
 
 `retain` stores the originals and then their provenance, and accepts the same verified bytes on retry.

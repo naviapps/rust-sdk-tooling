@@ -864,7 +864,7 @@ fn inspect_command(arguments: &[OsString]) -> Result<(), String> {
         .is_some_and(|mode| mode == "--assemble-xcframework")
     {
         let [_, output, work, module, arm64, x86_64, headers @ ..] = arguments else {
-            return Err("Usage: sdk-macos-inspector --assemble-xcframework OUTPUT WORK MODULE ARM64 X86_64 [HEADER ...]".into());
+            return Err("Usage: sdk-macos-artifacts --assemble-xcframework OUTPUT WORK MODULE ARM64 X86_64 [HEADER ...]".into());
         };
         return assemble_command(
             Path::new(output),
@@ -908,8 +908,8 @@ fn inspect_command(arguments: &[OsString]) -> Result<(), String> {
                 &env::vars_os().collect(),
             )
         }
-        [mode, ..] if mode == "--inspect-c-header" => Err("Usage: sdk-macos-inspector --inspect-c-header LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO".into()),
-        [mode, ..] if mode == "--inspect-signed-framework" => Err("Usage: sdk-macos-inspector --inspect-signed-framework LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO FRAMEWORK EXPECTED_ABI".into()),
+        [mode, ..] if mode == "--inspect-c-header" => Err("Usage: sdk-macos-artifacts --inspect-c-header LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO".into()),
+        [mode, ..] if mode == "--inspect-signed-framework" => Err("Usage: sdk-macos-artifacts --inspect-signed-framework LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO FRAMEWORK EXPECTED_ABI".into()),
         _ => Err("Expected --inspect-c-header, --inspect-signed-framework or --assemble-xcframework".into()),
     }?;
     write!(io::stdout(), "{version}").map_err(|error| error.to_string())

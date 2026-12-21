@@ -1,6 +1,6 @@
 #![cfg(target_os = "macos")]
 
-use sdk_macos_inspector::{
+use sdk_macos_artifacts::{
     FrameworkContract, FrameworkMembers, assemble_xcframework, inspect_signed_framework,
 };
 use std::{
@@ -27,7 +27,7 @@ impl Fixture {
     fn new() -> Self {
         loop {
             let directory = env::temp_dir().join(format!(
-                "sdk-macos-inspector-{}-{}",
+                "sdk-macos-artifacts-{}-{}",
                 process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
@@ -80,7 +80,7 @@ impl Drop for Fixture {
 }
 
 fn inspect_header(library: &Path, install_name: &str, header: &[u8]) -> Output {
-    let mut inspector = Command::new(env!("CARGO_BIN_EXE_sdk-macos-inspector"))
+    let mut inspector = Command::new(env!("CARGO_BIN_EXE_sdk-macos-artifacts"))
         .arg("--inspect-c-header")
         .arg(library)
         .args([

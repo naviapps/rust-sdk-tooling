@@ -1,4 +1,4 @@
-use sdk_cargo_registry::committed_git::{Selection, head_revision, read};
+use sdk_cargo::committed_git::{Selection, head_revision, read};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,

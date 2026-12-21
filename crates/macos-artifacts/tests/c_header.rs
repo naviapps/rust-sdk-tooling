@@ -11,7 +11,7 @@ use std::{
 
 fn inspect_header(prefix: &str, abi_macro: &str, header: &[u8]) -> Output {
     // Invalid headers must be rejected before opening the library path.
-    let mut inspector = Command::new(env!("CARGO_BIN_EXE_sdk-macos-inspector"))
+    let mut inspector = Command::new(env!("CARGO_BIN_EXE_sdk-macos-artifacts"))
         .args([
             "--inspect-c-header",
             "",

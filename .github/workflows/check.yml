@@ -62,5 +62,5 @@ jobs:
         run: |
           set -euo pipefail
           target='${{ matrix.target }}'
-          cargo clippy --locked --offline --workspace --target "$target" --all-targets --features sdk-macos-inspector/xcresult -- -D warnings
-          cargo test --quiet --locked --offline --workspace --target "$target" --features sdk-macos-inspector/xcresult
+          cargo clippy --locked --offline --workspace --target "$target" --all-targets --features sdk-macos-artifacts/xcresult -- -D warnings
+          cargo test --quiet --locked --offline --workspace --target "$target" --features sdk-macos-artifacts/xcresult

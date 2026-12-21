@@ -1,4 +1,4 @@
-use sdk_cargo_registry::{
+use sdk_cargo::{
     PackageRequest, Result, capture_notices, read_workspace_lock, require_remote_source,
     verify_retained, verify_selected_notices_from_workspace,
 };
@@ -39,7 +39,7 @@ fn run() -> Result<()> {
         [command, directory] if command == "capture" => Mode::Capture(notice_directory(directory)?),
         _ => {
             return Err(
-                "Usage: sdk-cargo-registry [verify-selected-notices | capture notice-directory] < request.json".into(),
+                "Usage: sdk-cargo [verify-selected-notices | capture notice-directory] < request.json".into(),
             );
         }
     };

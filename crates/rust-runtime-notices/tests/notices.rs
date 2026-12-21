@@ -1,4 +1,4 @@
-use sdk_rust_runtime::{
+use sdk_rust_runtime_notices::{
     LIBRARY_NOTICE, read_bundled_manifest, read_retained, read_retained_in, read_retained_manifest,
     verify_library_notice,
 };
@@ -165,7 +165,7 @@ fn verifies_a_scoped_manifest_with_catalog_originals_and_artifact_html() {
 #[cfg(unix)]
 #[test]
 fn verifies_compiler_commit_and_library_notice_without_following_links() {
-    use sdk_rust_runtime::read_compiler;
+    use sdk_rust_runtime_notices::read_compiler;
     use std::os::unix::fs::{PermissionsExt, symlink};
 
     let workspace = tempfile::tempdir().unwrap();
@@ -199,7 +199,7 @@ fn verifies_compiler_commit_and_library_notice_without_following_links() {
     fs::create_dir(root.join("legal")).unwrap();
     fs::rename(root.join("ThirdParty"), root.join("legal/Scoped")).unwrap();
     let capture = || {
-        std::process::Command::new(env!("CARGO_BIN_EXE_sdk-rust-runtime"))
+        std::process::Command::new(env!("CARGO_BIN_EXE_sdk-rust-runtime-notices"))
             .arg("legal/Scoped")
             .arg(&compiler)
             .current_dir(&root)

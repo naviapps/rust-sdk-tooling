@@ -381,7 +381,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sdk-cargo-registry"
+name = "sdk-cargo"
 version = "0.1.0"
 dependencies = [
  "caseless",
@@ -414,7 +414,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sdk-macos-inspector"
+name = "sdk-macos-artifacts"
 version = "0.1.0"
 dependencies = [
  "percent-encoding",
@@ -424,7 +424,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "sdk-rust-runtime"
+name = "sdk-rust-runtime-notices"
 version = "0.1.0"
 dependencies = [
  "hex",
@@ -442,7 +442,7 @@ name = "sdk-tooling"
 version = "0.1.0"
 dependencies = [
  "clap",
- "sdk-cargo-registry",
+ "sdk-cargo",
  "sdk-distribution",
  "tempfile",
 ]

@@ -1,4 +1,4 @@
-use sdk_rust_runtime::LIBRARY_NOTICE;
+use sdk_rust_runtime_notices::LIBRARY_NOTICE;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -71,7 +71,7 @@ fn pin(root: &Path, version: &str) {
 }
 
 fn command(root: &Path, notice_directory: &Path, source: Option<&Path>) -> Output {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_sdk-rust-runtime"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_sdk-rust-runtime-notices"));
     command
         .current_dir(root)
         .env("RUSTC", root.join("missing-rustc"))

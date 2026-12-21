@@ -1,3 +1,3 @@
 fn main() -> std::process::ExitCode {
-    sdk_macos_inspector::main()
+    sdk_macos_artifacts::main()
 }

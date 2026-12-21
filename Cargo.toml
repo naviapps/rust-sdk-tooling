@@ -1,10 +1,10 @@
 [workspace]
 members = [
   "crates/c-declarations",
-  "crates/cargo-registry",
+  "crates/cargo",
   "crates/distribution",
-  "crates/macos-inspector",
-  "crates/rust-runtime",
+  "crates/macos-artifacts",
+  "crates/rust-runtime-notices",
   "crates/sdk-tooling",
   "crates/windows-capture",
   "crates/windows-pe",

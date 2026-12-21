@@ -1,5 +1,5 @@
 use flate2::{Compression, write::GzEncoder};
-use sdk_cargo_registry::{
+use sdk_cargo::{
     DependencyPackage, Notice, NoticeScope, PackageRequest, Result, RetainedNoticeDocument,
     select_locked_graph_from_metadata, verify, verify_retained, verify_with_notice_scope,
     verify_with_retained_notices,
@@ -79,7 +79,7 @@ impl Cache {
         }
     }
 
-    fn verify(&self, lock: &str) -> sdk_cargo_registry::Result<Vec<Notice>> {
+    fn verify(&self, lock: &str) -> sdk_cargo::Result<Vec<Notice>> {
         let manifest = self.crate_path().join("Cargo.toml");
         Ok(verify(lock.as_bytes(), &[self.request(&manifest)])?
             .remove(0)
@@ -99,7 +99,7 @@ fn registry_command(
     args: &[&str],
     request: &(impl serde::Serialize + ?Sized),
 ) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sdk-cargo-registry"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sdk-cargo"))
         .current_dir(root)
         .args(args)
         .stdin(Stdio::piped())
@@ -205,7 +205,7 @@ fn selects_typed_packages_and_features_from_platform_metadata() {
 
     #[cfg(unix)]
     {
-        use sdk_cargo_registry::acquire_locked_graph;
+        use sdk_cargo::acquire_locked_graph;
         use std::os::unix::fs::PermissionsExt;
 
         // The helper must use the caller's environment and locked offline flags.
@@ -991,7 +991,7 @@ fn rejects_retained_originals_that_override_an_archived_notice_or_git_claim() {
 #[cfg(unix)]
 #[test]
 fn rejects_links_in_retained_originals_and_their_parent_directory() {
-    use sdk_cargo_registry::capture_notices;
+    use sdk_cargo::capture_notices;
     use std::os::unix::fs::symlink;
 
     let retained = Retained::new(&[(".cargo_vcs_info.json", VCS_INFO)]);

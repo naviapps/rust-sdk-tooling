@@ -1,5 +1,5 @@
 use flate2::{Compression, write::ZlibEncoder};
-use sdk_cargo_registry::{Result, verify_inherited_notice};
+use sdk_cargo::{Result, verify_inherited_notice};
 use std::{
     ffi::OsStr,
     fs,

@@ -1,4 +1,4 @@
-use sdk_cargo_registry::{
+use sdk_cargo::{
     GitBuildRequest, GitNoticeRequest, Notice, PackageRequest, VerifiedPackage,
     verify_git_build_sources, verify_git_package_notices,
 };

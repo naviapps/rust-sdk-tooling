@@ -24,14 +24,14 @@ enum Command {
         #[command(flatten)]
         workspace: Workspace,
         #[command(flatten)]
-        options: sdk_cargo_registry::ConsumerOptions,
+        options: sdk_cargo::ConsumerOptions,
     },
     /// Run declared Rust SDK acceptance on Windows x64.
     WindowsRust {
         #[command(flatten)]
         workspace: Workspace,
         #[command(flatten)]
-        options: sdk_cargo_registry::WindowsOptions,
+        options: sdk_cargo::WindowsOptions,
     },
     /// Verify the original notices for selected Cargo dependencies.
     RegistryNotices {
@@ -87,11 +87,11 @@ fn run(command: Command) -> Result<(), Error> {
             }
         },
         Command::RustConsumers { workspace, options } => {
-            sdk_cargo_registry::run_consumer(&workspace.resolve()?, options)
+            sdk_cargo::run_consumer(&workspace.resolve()?, options)
                 .map_err(|error| error as Error)?;
         }
         Command::WindowsRust { workspace, options } => {
-            sdk_cargo_registry::check_windows_rust(&workspace.resolve()?, options)
+            sdk_cargo::check_windows_rust(&workspace.resolve()?, options)
                 .map_err(|error| error as Error)?;
         }
         Command::RegistryNotices {
@@ -99,7 +99,7 @@ fn run(command: Command) -> Result<(), Error> {
             packages,
             targets,
         } => {
-            sdk_cargo_registry::verify_registry_notices(&workspace.resolve()?, packages, targets)
+            sdk_cargo::verify_registry_notices(&workspace.resolve()?, packages, targets)
                 .map_err(|error| error as Error)?;
             println!("Verified registry dependency notices against the locked Cargo archives.");
         }

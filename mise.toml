@@ -11,8 +11,8 @@ dprint = "0.67.1"
 description = "Verify shared SDK mechanisms and contributor tooling"
 depends = ["lint"]
 run = [
-  "cargo clippy --locked --workspace --all-targets --features sdk-macos-inspector/xcresult -- -D warnings",
-  "cargo test --quiet --locked --workspace --features sdk-macos-inspector/xcresult",
+  "cargo clippy --locked --workspace --all-targets --features sdk-macos-artifacts/xcresult -- -D warnings",
+  "cargo test --quiet --locked --workspace --features sdk-macos-artifacts/xcresult",
 ]
 
 [tasks.lint]
