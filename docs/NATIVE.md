@@ -129,11 +129,30 @@ Use [`msvc::select_environment` and `msvc::configure_cargo_target`](../crates/wi
 with the intended host, target and child environment before invoking Cargo. See
 [Windows acceptance](REFERENCE.md#windows-builds-and-inspection) for host requirements.
 
-On Windows, [`sdk-windows-capture`](../crates/windows-capture/src/lib.rs) provides a thread-bound
-`CaptureSurface`. Allocate the required dimensions, call `copy_desktop` or `print_window` for an
-owned window, then call `pixels_bgrx` to synchronize and access tightly packed top-down pixels. The
-fourth byte has no defined alpha. Follow the documented window drawing contract for `print_window`.
-The caller owns DPI, bounds, window identity and output encoding.
+Add [`sdk-windows-capture`](../crates/windows-capture/src/lib.rs) directly to the Cargo project
+that owns the Windows fixture.
+
+```toml
+[target.'cfg(windows)'.dependencies]
+sdk-windows-capture = { git = "https://github.com/naviapps/rust-sdk-tooling.git", rev = "FULL_TOOLING_COMMIT_SHA" }
+```
+
+Use the fixture's physical screen bounds to copy its pixels within an owned desktop session.
+Keep the surface on its creating thread.
+
+```rust
+use sdk_windows_capture::CaptureSurface;
+
+fn capture_fixture(left: i32, top: i32, width: i32, height: i32) -> std::io::Result<Vec<u8>> {
+    let mut surface = CaptureSurface::new(width, height)?;
+    surface.copy_desktop(left, top, false)?;
+    Ok(surface.pixels_bgrx()?.to_vec())
+}
+```
+
+`pixels_bgrx` synchronizes GDI and returns tightly packed top-down rows. The fourth byte has no
+defined alpha. To ask an owned window to draw into the surface, use `print_window` and follow its
+safety contract. The caller owns DPI, bounds, window identity and output encoding.
 
 ## Upstream notices
 
