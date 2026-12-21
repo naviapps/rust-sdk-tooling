@@ -364,19 +364,67 @@ fn admits_owned_probe_sequence_and_prevents_publication_after_drift() {
     };
     let output = workspace.join("evidence");
     fs::create_dir(&output).unwrap();
+    let environment = Environment::new();
     let mut candidate = acceptance();
     fs::write(&source, "// changed").unwrap();
-    assert!(candidate.next_scheduled_fixture(None).is_err());
+    assert_eq!(
+        candidate
+            .run_fixtures(None, &environment, |_| panic!(
+                "source drift must prevent execution"
+            ))
+            .unwrap_err()
+            .to_string(),
+        SOURCE_CHANGED
+    );
     fs::write(&source, "// fixture").unwrap();
     let mut candidate = acceptance();
-    assert!(candidate.next_scheduled_fixture(None).unwrap().is_some());
-    fs::write(build.join("second.exe"), image(3)).unwrap();
-    assert!(candidate.next_scheduled_fixture(None).is_err());
+    assert!(
+        candidate
+            .run_fixtures(None, &environment, |command| {
+                assert_eq!(command.get_program(), build.join("first.exe").as_os_str());
+                fs::write(build.join("second.exe"), image(3))?;
+                Ok(())
+            })
+            .is_err()
+    );
     fs::write(build.join("second.exe"), image(2)).unwrap();
+    assert!(candidate.finish(&output, context()).is_err());
+    assert!(!output.join("sdk-windows.json").exists());
     let mut candidate = acceptance();
-    assert!(candidate.next_scheduled_fixture(None).unwrap().is_some());
-    assert!(candidate.next_scheduled_fixture(None).unwrap().is_some());
-    assert!(candidate.next_scheduled_fixture(None).unwrap().is_none());
+    assert_eq!(
+        candidate
+            .run_fixtures(None, &environment, |command| {
+                assert_eq!(command.get_program(), build.join("first.exe").as_os_str());
+                Err("fixture failed".into())
+            })
+            .unwrap_err()
+            .to_string(),
+        "fixture failed"
+    );
+    assert!(candidate.finish(&output, context()).is_err());
+    assert!(!output.join("sdk-windows.json").exists());
+    let mut candidate = acceptance();
+    let mut commands = Vec::new();
+    candidate
+        .run_fixtures(None, &environment, |command| {
+            assert_eq!(command.get_current_dir(), Some(root.as_path()));
+            commands.push((
+                PathBuf::from(command.get_program()),
+                command
+                    .get_args()
+                    .map(|arg| arg.to_owned())
+                    .collect::<Vec<_>>(),
+            ));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(
+        commands,
+        [
+            (build.join("first.exe"), vec![]),
+            (build.join("second.exe"), vec!["--owned-desktop".into()]),
+        ]
+    );
     fs::write(build.join("second.exe"), image(3)).unwrap();
     assert!(candidate.finish(&output, context()).is_err());
     assert!(!output.join("sdk-windows.json").exists());

@@ -49,7 +49,7 @@ pub fn check_windows_rust(root: &Path, arguments: WindowsOptions) -> Result<()> 
         env::current_exe()?.canonicalize()?,
         options,
     )?;
-    let plan = &acceptance.admitted()?.plan;
+    let plan = &acceptance.admitted.plan;
     let (name, check, build, disabled_incremental, detached, consumer, static_crt, build_fixtures) = (
         plan.name.clone(),
         plan.check.clone(),
@@ -133,7 +133,7 @@ pub fn check_windows_rust(root: &Path, arguments: WindowsOptions) -> Result<()> 
     }
     if consumer {
         verify_original()?;
-        acceptance.admitted()?.verify_support()?;
+        acceptance.admitted.verify_support()?;
         let work = workspace.join("installed-consumer");
         fs::create_dir(&work)?;
         let options = ConsumerOptions {
@@ -150,12 +150,11 @@ pub fn check_windows_rust(root: &Path, arguments: WindowsOptions) -> Result<()> 
     if build_fixtures {
         if shared_target {
             verify_original()?;
-            let admitted = acceptance.admitted()?;
-            acceptance.verify_inputs(admitted)?;
+            acceptance.verify_inputs()?;
             // Only the explicit build may supply the receipt's executables.
             super::inputs::remove_fixture_outputs(
                 &target_directory.join(TARGET),
-                &admitted.plan.fixtures.names(),
+                &acceptance.admitted.plan.fixtures.names(),
             )?;
         }
         let mut command = cargo_command(&cargo, &source, &selected);
@@ -175,9 +174,7 @@ pub fn check_windows_rust(root: &Path, arguments: WindowsOptions) -> Result<()> 
             if needs_output {
                 output = Some(new_output(&output_parent, &name)?);
             }
-            while let Some(command) = acceptance.next_scheduled_fixture(output.as_deref())? {
-                command.run(&selected)?;
-            }
+            acceptance.run_fixtures(output.as_deref(), &selected, run)?;
         }
     }
     verify_original()?;
@@ -290,7 +287,7 @@ fn matching_build_inputs(check: &[String], build: &[String]) -> bool {
     settings(check).is_some_and(|check| settings(build).as_ref() == Some(&check))
 }
 
-pub(super) fn run(command: &mut Command) -> Result<()> {
+fn run(command: &mut Command) -> Result<()> {
     let status = command.status()?;
     if !status.success() {
         return Err(format!(

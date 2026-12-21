@@ -10,12 +10,14 @@ use crate::{
     support_inputs::support_inputs,
     workspace::input_file,
 };
+use sdk_windows_pe::msvc::Environment;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 use toml::Table;
 
@@ -27,8 +29,6 @@ mod schedule;
 const TARGET: &str = "x86_64-pc-windows-msvc";
 const SOURCE_CHANGED: &str = "Windows Rust sources or tools changed during acceptance";
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ReceiptContext {
     source: String,
     fingerprint: Option<String>,
@@ -54,8 +54,7 @@ pub struct WindowsOptions {
     pub fixture_args: Vec<String>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Default)]
 struct Options {
     plan: Option<String>,
     desktop: bool,
@@ -154,13 +153,12 @@ struct Probe {
     arguments: Vec<String>,
 }
 
-#[derive(Default)]
 struct Acceptance {
-    admitted: Option<AdmittedPlan>,
+    admitted: AdmittedPlan,
     source: Option<SourceInputs>,
     consumer: Option<inputs::ConsumerEvidence>,
     fixtures: Option<inputs::FixtureInventory>,
-    next_fixture: Option<usize>,
+    fixtures_pending: bool,
     fixture_output: Option<PathBuf>,
     desktop_report: Option<Value>,
 }
@@ -187,25 +185,24 @@ impl Acceptance {
             return Err(SOURCE_CHANGED.into());
         }
         Ok(Self {
-            admitted: Some(AdmittedPlan {
+            admitted: AdmittedPlan {
                 plan,
                 root,
                 workspace,
                 normalized_sha256: sha256_hex(normalized.as_bytes()),
                 support: SupportInputs { executable, hashes },
-            }),
-            ..Self::default()
+            },
+            source: None,
+            consumer: None,
+            fixtures: None,
+            fixtures_pending: false,
+            fixture_output: None,
+            desktop_report: None,
         })
     }
 
-    fn admitted(&self) -> Result<&AdmittedPlan> {
-        self.admitted
-            .as_ref()
-            .ok_or("Admit the Windows Rust plan first".into())
-    }
-
     fn capture_source(&mut self, root: PathBuf) -> Result<bool> {
-        let admitted = self.admitted()?;
+        let admitted = &self.admitted;
         admitted.verify_support()?;
         let plan = &admitted.plan;
         if plan.detached_source {
@@ -261,8 +258,9 @@ impl Acceptance {
         Ok(source)
     }
 
-    fn verify_inputs(&self, admitted: &AdmittedPlan) -> Result<&SourceInputs> {
+    fn verify_inputs(&self) -> Result<&SourceInputs> {
         let source = self.verified_source()?;
+        let admitted = &self.admitted;
         admitted.verify_support()?;
         if source_hashes(&source.root, &admitted.plan)? != source.hashes {
             return Err(SOURCE_CHANGED.into());
@@ -271,7 +269,7 @@ impl Acceptance {
     }
 
     fn capture_consumer(&mut self) -> Result<()> {
-        let admitted = self.admitted()?;
+        let admitted = &self.admitted;
         self.verified_source()?;
         if !admitted.plan.run_consumer || self.consumer.is_some() {
             return Err("Expected a pending Windows Rust consumer check".into());
@@ -291,7 +289,7 @@ impl Acceptance {
     }
 
     fn capture_fixtures(&mut self) -> Result<Option<bool>> {
-        let admitted = self.admitted()?;
+        let admitted = &self.admitted;
         self.verified_source()?;
         let plan = &admitted.plan;
         self.consumer_evidence(plan)?;
@@ -308,36 +306,47 @@ impl Acceptance {
             Fixtures::Pair { desktop_report, .. } => Some(*desktop_report),
             _ => Some(false),
         };
-        self.next_fixture = run.map(|_| 0);
+        self.fixtures_pending = run.is_some();
         self.fixtures = Some(fixtures);
         Ok(run)
     }
 
-    fn next_scheduled_fixture(
+    fn run_fixtures(
         &mut self,
         output: Option<&Path>,
-    ) -> Result<Option<schedule::Command>> {
-        let index = self
-            .next_fixture
-            .ok_or("Prepare the Windows Rust fixtures first")?;
-        let admitted = self.admitted()?;
-        let inventory = self.fixtures()?;
-        if index == 0 {
-            self.verify_inputs(admitted)?;
-        } else if self.fixture_output.as_deref() != output {
-            return Err("Windows Rust fixture output changed during acceptance".into());
+        environment: &Environment,
+        mut execute: impl FnMut(&mut Command) -> Result<()>,
+    ) -> Result<()> {
+        if !self.fixtures_pending {
+            return Err("Prepare the Windows Rust fixtures first".into());
         }
-        if let Some(command) = schedule::fixture(admitted, inventory, index, output)? {
+        let inventory = self.fixtures()?;
+        self.verify_inputs()?;
+        let requires_output = matches!(
+            self.admitted.plan.fixtures,
+            Fixtures::Pair {
+                desktop_report: true,
+                ..
+            }
+        );
+        if requires_output != output.is_some() {
+            return Err("Windows Rust fixture evidence must match the admitted plan".into());
+        }
+        for index in 0.. {
+            let Some(mut command) =
+                schedule::fixture(&self.admitted, inventory, index, output, environment)
+            else {
+                break;
+            };
             inventory.verify_unchanged()?;
-            self.fixture_output = output.map(Path::to_owned);
-            self.next_fixture = Some(index + 1);
-            return Ok(Some(command));
+            execute(&mut command)?;
         }
         if let Some(output) = output {
             self.desktop_report = Some(inputs::desktop_report(&output.join("desktop"))?);
+            self.fixture_output = Some(output.to_owned());
         }
-        self.next_fixture = None;
-        Ok(None)
+        self.fixtures_pending = false;
+        Ok(())
     }
 
     fn fixtures(&self) -> Result<&inputs::FixtureInventory> {
@@ -347,15 +356,15 @@ impl Acceptance {
     }
 
     fn finish(&self, output: &Path, context: ReceiptContext) -> Result<PathBuf> {
-        if self.next_fixture.is_some() {
+        if self.fixtures_pending {
             return Err("Complete the Windows Rust fixtures first".into());
         }
         if self.fixture_output.is_some() && self.fixture_output.as_deref() != Some(output) {
             return Err("Windows Rust fixture output changed during acceptance".into());
         }
-        let admitted = self.admitted()?;
+        let admitted = &self.admitted;
         let plan = &admitted.plan;
-        let source = self.verify_inputs(admitted)?;
+        let source = self.verify_inputs()?;
         let mut fields: Map<String, Value> = [
             ("source", json!(context.source)),
             ("workspaceFingerprint", json!(context.fingerprint)),
