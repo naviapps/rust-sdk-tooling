@@ -138,7 +138,10 @@ fn run(request: &Request, work: &Path, evidence: &mut Evidence) -> Result<()> {
         Some(command_output(metadata_command())?)
     } else {
         let mut fetch = command(cargo);
-        fetch.arg("fetch").args(&target_flags);
+        fetch.arg("fetch");
+        if let Some(platform) = platform {
+            fetch.args(["--target", platform]);
+        }
         command_output(fetch)?;
         None
     };
