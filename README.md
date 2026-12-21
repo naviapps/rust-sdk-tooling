@@ -41,11 +41,13 @@ revision you install.
 
 ## Try the installed CLI
 
-Create a directory for the sample SDK outside any existing Cargo workspace.
+With Git installed, create a fresh directory outside any existing Cargo workspace
+and initialize its repository without templates.
 
-```sh
+```text
 mkdir example-sdk
 cd example-sdk
+git init --initial-branch=main --template=
 ```
 
 Set the Rust release you installed in `rust-toolchain.toml`. Cargo uses it to create the SDK and
@@ -71,7 +73,7 @@ commands = [["cargo", "test", "--workspace", "--locked"]]
 
 Initialize the SDK, generate its lockfile and run the distribution commands.
 
-```sh
+```text
 cargo init --lib --vcs git
 cargo generate-lockfile
 sdk-tooling distribution plan

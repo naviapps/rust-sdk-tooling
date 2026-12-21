@@ -157,12 +157,12 @@ fn main() {
 }
 ```
 
-Commit the sample SDK and run the check. On success, the CLI prints the exact SDK commit and tree.
+Commit the sample SDK from the newly initialized repository. The example commit uses its local
+hook path and an example identity. On success, the CLI prints the exact SDK commit and tree.
 
-```sh
+```text
 git add .
-git -c user.name="SDK Example" -c user.email="sdk-example@example.invalid" \
-  -c commit.gpgSign=false commit -m "Add SDK consumer fixture"
+git -c core.hooksPath=.git/hooks -c "user.name=SDK Example" -c user.email=sdk-example@example.invalid -c commit.gpgSign=false commit -m "Add SDK consumer fixture"
 sdk-tooling rust-consumers
 ```
 
