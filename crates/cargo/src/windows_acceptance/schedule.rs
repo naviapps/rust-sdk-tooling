@@ -31,7 +31,7 @@ pub(super) fn fixture(
             if let Some(output) = output {
                 command
                     .arg(output.join("desktop"))
-                    .env("VM_RUNNER_ARTIFACTS_DIR", output);
+                    .env("VM_JOB_RUNNER_ARTIFACTS_DIR", output);
             }
             command
         }

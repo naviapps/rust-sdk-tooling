@@ -18,7 +18,7 @@
     "**/build/**",
     "**/DerivedData/**",
     "**/dist/**",
-    "**/.vm-runner-source-files.json",
+    "**/.vm-job-runner-source-files.json",
     "**/[Cc][Hh][Aa][Nn][Gg][Ee][Ll][Oo][Gg]*",
     "**/[Hh][Ii][Ss][Tt][Oo][Rr][Yy]*"
   ],

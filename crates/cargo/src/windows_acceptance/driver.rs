@@ -33,8 +33,8 @@ pub fn check_windows_rust(root: &Path, arguments: WindowsOptions) -> Result<()> 
         hosted: environment
             .get("GITHUB_ACTIONS")
             .is_some_and(|value| value == "true"),
-        captured_commit: environment.get("VM_RUNNER_SOURCE_COMMIT").cloned(),
-        captured_fingerprint: environment.get("VM_RUNNER_SOURCE_FINGERPRINT").cloned(),
+        captured_commit: environment.get("VM_JOB_RUNNER_SOURCE_COMMIT").cloned(),
+        captured_fingerprint: environment.get("VM_JOB_RUNNER_SOURCE_FINGERPRINT").cloned(),
     };
     let directory = tempfile::Builder::new().prefix("sdk-x64-").tempdir()?;
     // External Windows tools need ordinary DOS paths whenever possible. In
@@ -303,8 +303,8 @@ fn identity(
     root: &Path,
     environment: &BTreeMap<String, String>,
 ) -> Result<(String, Option<String>)> {
-    let fingerprint = environment.get("VM_RUNNER_SOURCE_FINGERPRINT").cloned();
-    let commit = match environment.get("VM_RUNNER_SOURCE_COMMIT") {
+    let fingerprint = environment.get("VM_JOB_RUNNER_SOURCE_FINGERPRINT").cloned();
+    let commit = match environment.get("VM_JOB_RUNNER_SOURCE_COMMIT") {
         Some(commit) => commit.clone(),
         None if fingerprint.is_none() => {
             git_checkout::strict_checkout_revision(root, Path::new("git"))?
@@ -385,12 +385,12 @@ fn output_parent(root: &Path, environment: &BTreeMap<String, String>) -> Result<
         }
         path.join("sdk-acceptance")
     } else if let Some(path) = environment
-        .get("VM_RUNNER_ARTIFACTS_DIR")
+        .get("VM_JOB_RUNNER_ARTIFACTS_DIR")
         .filter(|value| !value.is_empty())
     {
         let path = PathBuf::from(path);
         if !path.is_absolute() {
-            return Err("VM_RUNNER_ARTIFACTS_DIR must be an absolute path".into());
+            return Err("VM_JOB_RUNNER_ARTIFACTS_DIR must be an absolute path".into());
         }
         path
     } else {
@@ -549,8 +549,11 @@ mod tests {
         let commit = "a".repeat(40);
         let fingerprint = "b".repeat(64);
         let mut environment = BTreeMap::from([
-            ("VM_RUNNER_SOURCE_COMMIT".into(), commit.clone()),
-            ("VM_RUNNER_SOURCE_FINGERPRINT".into(), fingerprint.clone()),
+            ("VM_JOB_RUNNER_SOURCE_COMMIT".into(), commit.clone()),
+            (
+                "VM_JOB_RUNNER_SOURCE_FINGERPRINT".into(),
+                fingerprint.clone(),
+            ),
             ("GITHUB_SHA".into(), commit.clone()),
         ]);
         assert_eq!(
@@ -560,12 +563,19 @@ mod tests {
         environment.insert("GITHUB_SHA".into(), "c".repeat(40));
         assert!(identity(&root, &environment).is_err());
         environment.remove("GITHUB_SHA");
-        environment.insert("VM_RUNNER_SOURCE_FINGERPRINT".into(), "wrong".into());
+        environment.insert("VM_JOB_RUNNER_SOURCE_FINGERPRINT".into(), "wrong".into());
         assert!(identity(&root, &environment).is_err());
+        let artifacts = root.join("job-artifacts");
+        environment.insert(
+            "VM_JOB_RUNNER_ARTIFACTS_DIR".into(),
+            artifacts.to_str().unwrap().into(),
+        );
+        assert_eq!(output_parent(&root, &environment).unwrap(), artifacts);
         environment.insert("RUNNER_TEMP".into(), "relative".into());
         assert!(output_parent(&root, &environment).is_err());
         environment.insert("RUNNER_TEMP".into(), root.to_str().unwrap().into());
         let output = output_parent(&root, &environment).unwrap();
+        assert_eq!(output, root.join("sdk-acceptance"));
         fs::write(&output, "occupied").unwrap();
         assert!(new_output(&output, "fixture").is_err());
         fs::remove_file(&output).unwrap();

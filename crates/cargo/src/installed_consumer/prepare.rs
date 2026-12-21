@@ -179,13 +179,13 @@ pub(super) fn prepare(
     }
     let explicit = !options.git_dependency_sources.is_empty();
     let host_manifest = host_environment
-        .get("VM_RUNNER_SOURCE_MANIFEST")
+        .get("VM_JOB_RUNNER_SOURCE_MANIFEST")
         .filter(|value| !value.is_empty());
     if options.git_dependencies_from_lock
         && !explicit
         && host_manifest.is_some_and(|path| !Path::new(path).is_absolute())
     {
-        return Err("VM_RUNNER_SOURCE_MANIFEST must be an absolute path".into());
+        return Err("VM_JOB_RUNNER_SOURCE_MANIFEST must be an absolute path".into());
     }
     let from_lock = options.git_dependencies_from_lock && !explicit && host_manifest.is_none();
     if (explicit || options.git_dependencies_from_lock) && plan.repositories.is_empty() {

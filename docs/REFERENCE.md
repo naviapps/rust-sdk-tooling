@@ -271,7 +271,7 @@ rust_consumer = true
 
 Each attempt gets its own receipt directory. The SDK should ignore `.native-build/` if it uses the
 default receipt directory in the checkout. `RUNNER_TEMP` selects `RUNNER_TEMP/sdk-acceptance`.
-When it is unset, an absolute `VM_RUNNER_ARTIFACTS_DIR` takes precedence over `.native-build`.
+When it is unset, an absolute `VM_JOB_RUNNER_ARTIFACTS_DIR` takes precedence over `.native-build`.
 The command prints the accepted receipt path. To inspect an existing DLL, use the
 [PE helper](NATIVE.md#windows-dlls-and-capture).
 

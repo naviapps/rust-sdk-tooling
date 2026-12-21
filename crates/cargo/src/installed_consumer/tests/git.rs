@@ -690,8 +690,28 @@ rust_packages = ["example"]
     assert!(producer_lock.contains(UNRELATED));
     let identity = format!("git+{DEPENDENCY}?rev={pinned}#{pinned}");
     let mut environment: std::collections::BTreeMap<String, String> = env::vars().collect();
-    environment.remove("VM_RUNNER_SOURCE_MANIFEST");
     environment.insert("CARGO_HOME".into(), home.to_str().unwrap().to_owned());
+    let relative_manifest_work = root.join("relative-manifest");
+    fs::create_dir(&relative_manifest_work).unwrap();
+    environment.insert(
+        "VM_JOB_RUNNER_SOURCE_MANIFEST".into(),
+        "sources/manifest.json".into(),
+    );
+    let error = check_declared_consumer(
+        &sdk,
+        ConsumerOptions {
+            git_dependencies_from_lock: true,
+            ..Default::default()
+        },
+        &environment,
+        &relative_manifest_work,
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "VM_JOB_RUNNER_SOURCE_MANIFEST must be an absolute path"
+    );
+    environment.remove("VM_JOB_RUNNER_SOURCE_MANIFEST");
     // Use the selected file rewrite for the host case and no rewrite for the
     // other modes, proving their precedence and isolated dependency discovery.
     for mode in ["explicit", "host", "locked", "legacy-direct"] {

@@ -311,7 +311,8 @@ fn child_environment(
                 && !["TOKEN", "PASSWORD", "SECRET"]
                     .iter()
                     .any(|word| upper.contains(word))
-                && !["GIT_CONFIG_", "VM_RUNNER_", "NAVI_CI_"]
+                // Earlier pinned SDK tooling also reads the old runner prefix.
+                && !["GIT_CONFIG_", "VM_JOB_RUNNER_", "VM_RUNNER_", "NAVI_CI_"]
                     .iter()
                     .any(|prefix| upper.starts_with(prefix))
                 && !upper.eq_ignore_ascii_case("GITHUB_SHA")
@@ -645,6 +646,7 @@ mod tests {
             ("GIT_CONFIG_GLOBAL", "wrong"),
             ("GH_TOKEN", "fixture"),
             ("UNRELATED_SECRET", "fixture"),
+            ("VM_JOB_RUNNER_SOURCE_COMMIT", "wrong"),
             ("VM_RUNNER_SOURCE_COMMIT", "wrong"),
             ("NAVI_CI_ARTIFACTS_DIR", "wrong"),
             (TOOLING_TARGET_DIR, "tooling-target"),
@@ -658,6 +660,7 @@ mod tests {
             "GIT_DIR",
             "GH_TOKEN",
             "UNRELATED_SECRET",
+            "VM_JOB_RUNNER_SOURCE_COMMIT",
             "VM_RUNNER_SOURCE_COMMIT",
             "NAVI_CI_ARTIFACTS_DIR",
             TOOLING_TARGET_DIR,
