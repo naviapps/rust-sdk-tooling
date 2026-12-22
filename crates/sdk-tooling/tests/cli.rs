@@ -14,7 +14,14 @@ fn cli_runs_declared_commands_from_an_external_sdk() {
     fs::write(
         &manifest,
         format!(
-            "[distribution.{}]\ncommands = [['sdk-tooling', '--version'], ['sdk-tooling', 'distribution', 'plan']]\n",
+            r#"
+[distribution.{}]
+commands = [
+    ["sdk-tooling", "--version"],
+    ["sdk-tooling", "distribution", "plan"],
+    ["git", "-c", "sdk-tooling.empty-argument=", "config", "--get", "--fixed-value", "sdk-tooling.empty-argument", ""],
+]
+"#,
             std::env::consts::OS
         ),
     )
@@ -22,6 +29,7 @@ fn cli_runs_declared_commands_from_an_external_sdk() {
     let plan = cli().args(["distribution", "plan"]).output().unwrap();
     assert!(plan.status.success(), "{plan:?}");
     assert!(String::from_utf8_lossy(&plan.stdout).contains("sdk-tooling"));
+    assert!(String::from_utf8_lossy(&plan.stdout).contains("\"\""));
     let check = cli().args(["distribution", "check"]).output().unwrap();
     assert!(check.status.success(), "{check:?}");
     assert!(String::from_utf8_lossy(&check.stdout).contains("sdk-tooling 0.1.0"));

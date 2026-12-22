@@ -160,7 +160,7 @@ fn parse_argv(value: &Value) -> Option<Vec<String>> {
         .iter()
         .map(|argument| {
             let argument = argument.as_str()?;
-            (!argument.is_empty() && argument.chars().all(printable)).then(|| argument.to_owned())
+            argument.chars().all(printable).then(|| argument.to_owned())
         })
         .collect()
 }
@@ -246,18 +246,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preserves_printable_unicode_and_literal_spaces() {
+    fn preserves_printable_unicode_spaces_and_empty_arguments() {
         let source = r#"
             [distribution.linux]
-            commands = [["make", " ", " café ", "e\u0301", "日本語"]]
+            commands = [["make", "", " ", " café ", "e\u0301", "日本語"]]
         "#;
         assert_eq!(
             parse_plan(&sdk_manifest::parse(source).unwrap()).unwrap()["linux"][0],
-            ["make", " ", " café ", "e\u{0301}", "日本語"]
+            ["make", "", " ", " café ", "e\u{0301}", "日本語"]
         );
         for invalid in [
+            r#"["", "argument"]"#,
             r#"[" ", "argument"]"#,
-            r#"["make", ""]"#,
+            r#"["make", "\u0000"]"#,
             r#"["make", "\u00a0"]"#,
             r#"["make", "\u200b"]"#,
             r#"["make", "\uE000"]"#,
