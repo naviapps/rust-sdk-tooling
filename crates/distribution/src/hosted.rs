@@ -1,8 +1,6 @@
 //! Admit the SDK checkout and execute its pinned producer on hosted runners.
 
-use crate::{
-    Error, MANIFEST, PLATFORMS, Plan, load_document, log_command, parse_plan, sdk_manifest,
-};
+use crate::{Error, MANIFEST, PLATFORMS, Plan, log_command, parse_plan, sdk_manifest};
 use clap::Args;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -191,6 +189,14 @@ fn read_fetched_plan(
     if std::str::from_utf8(&ancestor)?.trim_end() != revision {
         return Err(format!("Distribution revision {revision} is not a commit on main").into());
     }
+    plan_and_pin(&committed_manifest(root, revision, environment)?)
+}
+
+fn committed_manifest(
+    root: &Path,
+    revision: &str,
+    environment: &Environment,
+) -> Result<Vec<u8>, Error> {
     let entry = capture(
         root,
         environment,
@@ -207,13 +213,11 @@ fn read_fetched_plan(
     if !(entry.starts_with(b"100644 blob ") || entry.starts_with(b"100755 blob ")) {
         return Err(format!("Expected an ordinary {MANIFEST} in {revision}").into());
     }
-    let contents = capture(
+    capture(
         root,
         environment,
         &strings(&["git", "cat-file", "blob", &format!("{revision}:{MANIFEST}")]),
-    )?;
-    let document = sdk_manifest::parse(std::str::from_utf8(&contents)?)?;
-    plan_and_pin(&document)
+    )
 }
 
 fn admit_plan(
@@ -223,12 +227,18 @@ fn admit_plan(
     environment: &Environment,
 ) -> Result<(Plan, String), Error> {
     verify_checkout(root, revision, repository, environment, true)?;
-    plan_and_pin(&load_document(root)?)
+    let contents = committed_manifest(root, revision, environment)?;
+    // Index flags can hide a changed worktree manifest from Git status.
+    if fs::read(regular_file(root, Path::new(MANIFEST))?)? != contents {
+        return Err(format!("Checkout {MANIFEST} does not match {revision}").into());
+    }
+    plan_and_pin(&contents)
 }
 
-fn plan_and_pin(document: &Table) -> Result<(Plan, String), Error> {
-    let plan = parse_plan(document)?;
-    let pin = tooling_revision(document)?.to_owned();
+fn plan_and_pin(contents: &[u8]) -> Result<(Plan, String), Error> {
+    let document = sdk_manifest::parse(std::str::from_utf8(contents)?)?;
+    let plan = parse_plan(&document)?;
+    let pin = tooling_revision(&document)?.to_owned();
     Ok((plan, pin))
 }
 
@@ -718,6 +728,27 @@ mod tests {
             ]
         );
         assert!(verify_checkout(&root, &revision, "owner/other", &environment, false).is_err());
+        let manifest = fs::read(root.join(MANIFEST)).unwrap();
+        for flag in ["assume-unchanged", "skip-worktree"] {
+            git(&["update-index", &format!("--{flag}"), MANIFEST]);
+            fs::write(
+                root.join(MANIFEST),
+                format!(
+                    "[tooling]\nrevision = '{}'\n[distribution.linux]\ncommands = [['cargo', 'test']]\n",
+                    "c".repeat(40)
+                ),
+            )
+            .unwrap();
+            verify_checkout(&root, &revision, "owner/sdk", &environment, true).unwrap();
+            assert_eq!(
+                admit_plan(&root, &revision, "owner/sdk", &environment)
+                    .unwrap_err()
+                    .to_string(),
+                format!("Checkout {MANIFEST} does not match {revision}")
+            );
+            fs::write(root.join(MANIFEST), &manifest).unwrap();
+            git(&["update-index", &format!("--no-{flag}"), MANIFEST]);
+        }
         fs::write(root.join("untracked"), "changed").unwrap();
         assert!(admit_plan(&root, &revision, "owner/sdk", &environment).is_err());
         fs::remove_file(root.join("untracked")).unwrap();
@@ -750,7 +781,7 @@ mod tests {
             );
             assert_eq!(
                 read_fetched_plan(&mirror, &next, &environment).unwrap(),
-                plan_and_pin(&load_document(&root).unwrap()).unwrap()
+                plan_and_pin(&fs::read(root.join(MANIFEST)).unwrap()).unwrap()
             );
             assert!(!mirror.join(MANIFEST).exists());
         }

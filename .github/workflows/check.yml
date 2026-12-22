@@ -37,17 +37,33 @@ jobs:
           cd "$work"
           cargo install --locked --git "$source" --rev "$GITHUB_SHA" --root "$work/install" sdk-tooling
 
-          cargo init --lib --vcs none example-sdk
+          mkdir example-sdk
           cd example-sdk
+          git init --quiet --initial-branch=main --object-format=sha1 --template=
+          cp "$GITHUB_WORKSPACE/rust-toolchain.toml" rust-toolchain.toml
+          cargo init --lib --vcs git
           cargo generate-lockfile --offline
           cat > sdk-tooling.toml <<'TOML'
           [distribution.linux]
           commands = [["cargo", "test", "--workspace", "--locked", "--offline"]]
+
+          [checks.rust_consumers]
+          git_url = "https://example.org/team/example-sdk.git"
+          rust_packages = ["example-sdk"]
           TOML
+          mkdir -p fixtures/consumers/rust/src
+          cat > fixtures/consumers/rust/src/main.rs <<'RUST'
+          fn main() {
+              assert_eq!(example_sdk::add(2, 3), 5);
+          }
+          RUST
+          git add --force .gitignore Cargo.toml Cargo.lock rust-toolchain.toml sdk-tooling.toml src/lib.rs fixtures/consumers/rust/src/main.rs
+          git -c core.hooksPath=.git/hooks -c "user.name=SDK Example" -c user.email=sdk-example@example.invalid -c commit.gpgSign=false commit --quiet -m "Add SDK consumer fixture"
           sdk_tooling="$work/install/bin/sdk-tooling"
           "$sdk_tooling" --version
           "$sdk_tooling" distribution plan
           "$sdk_tooling" distribution check
+          "$sdk_tooling" rust-consumers
   check:
     strategy:
       fail-fast: false
