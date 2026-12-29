@@ -206,6 +206,11 @@ fn reads_only_metadata_in_a_padded_slice_and_detects_truncation() {
 
     image.cursor.set_position(0);
     image.truncate_after_length_check = Some(unpadded_size);
+    assert!(super::dylib_dependencies(&mut image).is_err());
+
+    image.cursor.get_mut().resize(1024 * 1024, 0);
+    image.cursor.set_position(0);
+    image.truncate_after_length_check = Some(unpadded_size);
     assert_eq!(
         inspect(&mut image, MINIMUM, INSTALL_NAME, &exports),
         Err("Truncated Mach-O range".into())

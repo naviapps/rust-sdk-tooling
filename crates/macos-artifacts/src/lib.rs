@@ -83,6 +83,11 @@ struct Slice {
 }
 
 impl Slice {
+    fn matches_cpu(&self, header: &Header) -> bool {
+        // The high subtype byte contains capability bits, not the CPU subtype.
+        self.cpu == header.cpu && (self.subtype ^ header.subtype) & 0x00ff_ffff == 0
+    }
+
     fn architecture(&self) -> Result<&'static str, &'static str> {
         let name = match (self.cpu, self.subtype & 0x00ff_ffff) {
             (ARM64, 0) => "arm64",
@@ -335,8 +340,7 @@ pub fn verify_universal_executable(mut reader: impl Read + Seek) -> ReadResult<(
         if header.width != 8
             || header.order != Order::Little
             || header.kind != MH_EXECUTE
-            || header.cpu != slice.cpu
-            || (header.subtype ^ slice.subtype) & 0x00ff_ffff != 0
+            || !slice.matches_cpu(&header)
         {
             return Err(
                 format!("Expected a 64-bit Mach-O executable matching the {name} slice").into(),
@@ -360,13 +364,14 @@ pub fn dylib_dependencies(mut reader: impl Read + Seek) -> ReadResult<Option<BTr
     let mut dependencies = BTreeSet::new();
     let magic = u32::from_be_bytes(magic);
     if let Some(slices) = universal(&mut reader, magic, None)? {
-        for slice in slices {
+        for slice in &slices {
             let (header, commands) = read_thin(&mut reader, slice.offset, slice.size)?;
-            if header.cpu != slice.cpu || (header.subtype ^ slice.subtype) & 0x00ff_ffff != 0 {
+            if !slice.matches_cpu(&header) {
                 return Err("Mach-O slice header differs from its declared architecture".into());
             }
             dylib_loads(&header, &commands, &mut dependencies)?;
         }
+        verify_slice_extent(&mut reader, &slices)?;
     } else if thin_encoding(magic).is_some() {
         let length = reader.seek(SeekFrom::End(0))?;
         let (header, commands) = read_thin(&mut reader, 0, length)?;
