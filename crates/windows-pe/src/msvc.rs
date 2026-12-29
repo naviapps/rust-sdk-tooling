@@ -110,18 +110,14 @@ fn variable<'a>(environment: &'a Environment, name: &str) -> &'a OsStr {
         .unwrap_or_default()
 }
 
-fn name_matches(environment: &Environment, name: &str, value: Architecture) -> bool {
-    variable(environment, name).eq_ignore_ascii_case(value.name())
-}
-
 fn check_architectures(
     environment: &Environment,
     host: Architecture,
     target: Architecture,
 ) -> Result<()> {
     require(
-        name_matches(environment, "VSCMD_ARG_HOST_ARCH", host)
-            && name_matches(environment, "VSCMD_ARG_TGT_ARCH", target),
+        variable(environment, "VSCMD_ARG_HOST_ARCH").eq_ignore_ascii_case(host.name())
+            && variable(environment, "VSCMD_ARG_TGT_ARCH").eq_ignore_ascii_case(target.name()),
         "MSVC host/target architecture differs from the selected worker",
     )
 }
@@ -161,7 +157,7 @@ fn command_path(path: &Path) -> Result<&Path> {
     Ok(path)
 }
 
-fn first_developer_file(search: &OsStr, file: &str) -> Result<PathBuf> {
+fn search_directories(search: &OsStr) -> Result<Vec<&Path>> {
     let search = search
         .to_str()
         .ok_or("Invalid Unicode developer search path")?;
@@ -176,8 +172,12 @@ fn first_developer_file(search: &OsStr, file: &str) -> Result<PathBuf> {
         directories.iter().all(|directory| directory.is_absolute()),
         "MSVC developer search paths must use absolute directories",
     )?;
+    Ok(directories)
+}
+
+fn first_developer_file(directories: &[&Path], file: &str) -> Result<PathBuf> {
     directories
-        .into_iter()
+        .iter()
         .map(|directory| directory.join(file))
         .find(|path| path.is_file())
         .ok_or_else(|| format!("Cannot find {file} in the MSVC developer path"))
@@ -187,7 +187,7 @@ fn canonical(path: &Path) -> Result<PathBuf> {
     fs::canonicalize(path).map_err(|error| format!("Cannot resolve {}: {error}", path.display()))
 }
 
-fn select_file(search: &OsStr, directory: &Path, name: &str) -> Result<PathBuf> {
+fn select_file(search: &[&Path], directory: &Path, name: &str) -> Result<PathBuf> {
     let selected = first_developer_file(search, name)?;
     let expected = directory.join(name);
     require(
@@ -215,10 +215,10 @@ fn verify_selection(
         .join("bin")
         .join(format!("Host{}", host.name().to_ascii_uppercase()))
         .join(target.name());
-    let search = variable(&environment, "PATH");
+    let search = search_directories(variable(&environment, "PATH"))?;
     let mut tools = BTreeMap::new();
     for name in ["cl.exe", "link.exe"] {
-        let selected = select_file(search, &compiler, name)?;
+        let selected = select_file(&search, &compiler, name)?;
         require(
             read_machine(&selected)? == host.machine(),
             format!("Require {}-hosted {} {name}", host.name(), target.name()),
@@ -242,17 +242,18 @@ fn verify_selection(
             "MSVC developer shell did not select a Windows SDK version",
         )?;
         let sdk_lib = sdk.join("Lib").join(version);
+        let lib = search_directories(variable(&environment, "LIB"))?;
         for (name, directory) in [
             ("libcmt.lib", vc.join("lib").join(target.name())),
             ("libvcruntime.lib", vc.join("lib").join(target.name())),
             ("libucrt.lib", sdk_lib.join("ucrt").join(target.name())),
             ("kernel32.lib", sdk_lib.join("um").join(target.name())),
         ] {
-            let selected = select_file(variable(&environment, "LIB"), &directory, name)?;
+            let selected = select_file(&lib, &directory, name)?;
             libraries.insert(name.into(), selected);
         }
         if include_resources {
-            let selected = first_developer_file(search, "rc.exe")?;
+            let selected = first_developer_file(&search, "rc.exe")?;
             let expected = sdk.join("bin").join(version);
             require(
                 canonical(&selected)?.starts_with(canonical(&expected)?),
@@ -410,6 +411,31 @@ pub fn configure_cargo_target(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::header_image;
+    use std::{env, time::SystemTime};
+
+    struct Fixture(PathBuf);
+
+    impl Fixture {
+        fn new() -> Self {
+            let root = env::temp_dir().join(format!(
+                "sdk msvc {} {}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos(),
+            ));
+            fs::create_dir(&root).unwrap();
+            Self(root)
+        }
+    }
+
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn developer_output_preserves_values_and_rejects_wrong_architecture() {
@@ -427,20 +453,7 @@ mod tests {
 
     #[test]
     fn selects_arm64_hosted_x64_tools_and_checks_first_libraries() {
-        use std::{env, time::SystemTime};
-
-        struct Fixture(PathBuf);
-        impl Drop for Fixture {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let fixture = Fixture(env::temp_dir().join(format!(
-            "sdk-msvc-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos(),
-        )));
-        fs::create_dir(&fixture.0).unwrap();
+        let fixture = Fixture::new();
         let root = fixture.0.canonicalize().unwrap();
         let installation = root.join("Visual Studio");
         let vc = installation.join("VC/Tools/MSVC/14.50");
@@ -455,18 +468,18 @@ mod tests {
         for path in [&compiler, &resources, &native_lib, &ucrt, &kernel, &dev] {
             fs::create_dir_all(path).unwrap();
         }
-        let image = |architecture: Architecture| {
-            let mut bytes = [0_u8; 0x80 + 24];
-            bytes[..2].copy_from_slice(b"MZ");
-            bytes[0x3c..0x40].copy_from_slice(&0x80_u32.to_le_bytes());
-            bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
-            bytes[0x84..0x86].copy_from_slice(&architecture.machine().to_le_bytes());
-            bytes
-        };
         for name in ["cl.exe", "link.exe"] {
-            fs::write(compiler.join(name), image(Architecture::Arm64)).unwrap();
+            fs::write(
+                compiler.join(name),
+                header_image(Architecture::Arm64.machine()),
+            )
+            .unwrap();
         }
-        fs::write(resources.join("rc.exe"), image(Architecture::X64)).unwrap();
+        fs::write(
+            resources.join("rc.exe"),
+            header_image(Architecture::X64.machine()),
+        )
+        .unwrap();
         for (directory, names) in [
             (&native_lib, &["libcmt.lib", "libvcruntime.lib"][..]),
             (&ucrt, &["libucrt.lib"][..]),
@@ -562,24 +575,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn launches_a_batch_file_with_spaces_using_the_real_developer_command() {
-        use std::{env, time::SystemTime};
-
-        struct Fixture(PathBuf);
-        impl Drop for Fixture {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let root = env::temp_dir().join(format!(
-            "sdk msvc {} {}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos(),
-        ));
-        fs::create_dir(&root).unwrap();
-        let fixture = Fixture(root);
+        let fixture = Fixture::new();
         let developer = fixture.0.join("Common7/Tools/VsDevCmd.bat");
         fs::create_dir_all(developer.parent().unwrap()).unwrap();
         fs::write(

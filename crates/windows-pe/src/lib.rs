@@ -46,7 +46,7 @@ pub fn executable_machine(reader: impl Read + Seek) -> io::Result<u16> {
 mod tests {
     use super::*;
 
-    fn header_image(machine: u16) -> Vec<u8> {
+    pub(crate) fn header_image(machine: u16) -> Vec<u8> {
         let mut image = vec![0; 256];
         image[..2].copy_from_slice(b"MZ");
         image[0x3c..0x40].copy_from_slice(&128_u32.to_le_bytes());
