@@ -7,8 +7,21 @@ Pin the library used by the consumer at a reviewed full Git revision.
 sdk-macos-artifacts = { git = "https://github.com/naviapps/rust-sdk-tooling.git", rev = "FULL_TOOLING_COMMIT_SHA" }
 ```
 
-Use `cargo doc --locked --no-deps -p PACKAGE` in the tooling checkout for
-types and signatures. The consuming project supplies product policy and owns
+From the tooling checkout, build the API reference with optional features.
+The capture library requires a Windows target. On a non-Windows host, install
+the target for the pinned toolchain first.
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+cargo doc --workspace --all-features --locked --no-deps --target x86_64-pc-windows-msvc
+```
+
+Open `target/x86_64-pc-windows-msvc/doc/sdk_windows_capture/index.html` for
+capture or `sdk_windows_pe/msvc/index.html` under the same documentation root
+for MSVC selection. For just the Mach-O reader, run
+`cargo doc --locked --no-deps --all-features -p sdk-macos-artifacts`.
+
+The consuming project supplies product policy and owns
 the actual build and acceptance. Use [Cargo License Notices](https://crates.io/crates/cargo-license-notices)
 for dependency and compiler notices.
 
