@@ -28,8 +28,9 @@ If your build installs the `sdk-tooling` CLI or uses its shared workflows,
 keep the revision in your SDK's `sdk-tooling.toml` and follow the README at
 that commit. The library-only workspace drops the CLI and distribution plan.
 Move build and consumer checks into the SDK before updating that pin.
-See [Migration from the CLI and framework APIs](docs/NATIVE.md#migration-from-the-cli-and-framework-apis)
+See [Migration from the CLI and framework APIs](https://github.com/naviapps/rust-sdk-tooling/blob/main/docs/NATIVE.md#migration-from-the-cli-and-framework-apis)
 for the changes to binary verification.
 
-See [Native libraries](docs/NATIVE.md) for interfaces and [Development](docs/DEVELOPMENT.md)
+See [Native libraries](https://github.com/naviapps/rust-sdk-tooling/blob/main/docs/NATIVE.md) for interfaces and
+[Development](https://github.com/naviapps/rust-sdk-tooling/blob/main/docs/DEVELOPMENT.md)
 for contributor checks. The libraries are available under the [MIT License](LICENSE).
