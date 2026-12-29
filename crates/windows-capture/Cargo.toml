@@ -1,10 +1,13 @@
 [package]
 name = "sdk-windows-capture"
-version = "0.1.0"
-edition = "2024"
-license = "MIT"
-publish = false
-rust-version = "1.99"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Capture owned Windows test surfaces"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101.0", features = [

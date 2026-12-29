@@ -1,4 +1,4 @@
-use super::{MH_EXECUTE, deployment_version, inspect, verify_universal_executable};
+use super::{MH_EXECUTE, deployment_version, verify_universal_dylib, verify_universal_executable};
 use std::{
     collections::BTreeSet,
     io::{self, Cursor, Read, Seek, SeekFrom},
@@ -104,6 +104,21 @@ fn fat(wide: bool) -> Vec<u8> {
         image[offset..offset + thin.len()].copy_from_slice(&thin);
     }
     image
+}
+
+fn inspect(
+    reader: impl Read + Seek,
+    minimum: u32,
+    install_name: &[u8],
+    exports: &BTreeSet<&[u8]>,
+) -> Result<(), String> {
+    let minimum = format!("{}.{}", minimum >> 16, (minimum >> 8) & 0xff);
+    verify_universal_dylib(
+        reader,
+        std::ffi::OsStr::new(&minimum),
+        std::ffi::OsStr::new(std::str::from_utf8(install_name).unwrap()),
+        exports,
+    )
 }
 
 fn check(image: &[u8]) -> Result<(), String> {

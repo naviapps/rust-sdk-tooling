@@ -1,12 +1,16 @@
 [workspace]
 members = [
-  "crates/c-declarations",
-  "crates/cargo",
-  "crates/distribution",
   "crates/macos-artifacts",
-  "crates/rust-runtime-notices",
-  "crates/sdk-tooling",
   "crates/windows-capture",
   "crates/windows-pe",
 ]
 resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+readme = "README.md"
+repository = "https://github.com/naviapps/rust-sdk-tooling"
+rust-version = "1.99.1"

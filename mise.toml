@@ -3,26 +3,36 @@ activate_aggressive = true
 idiomatic_version_file_enable_tools = ["rust"]
 
 [vars]
-dprint_version = "0.67.1"
+dprint_version = "0.67.2"
 
 [tasks.check]
-description = "Verify shared SDK mechanisms and contributor tooling"
+description = "Verify shared native libraries"
 depends = ["lint"]
 run = [
-  "cargo clippy --locked --workspace --all-targets --features sdk-macos-artifacts/xcresult -- -D warnings",
-  "cargo test --quiet --locked --workspace --features sdk-macos-artifacts/xcresult",
+  "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
+  "cargo test --quiet --locked --workspace --all-features",
+  { task = "check-features" },
+  { task = "check-package" },
 ]
+
+[tasks.check-package]
+description = "Build each native library from its Cargo archive"
+run = "cargo package --workspace --all-features --locked --offline --allow-dirty"
+
+[tasks.check-features]
+description = "Check optional Cargo features in isolation and together"
+tools."github:taiki-e/cargo-hack" = "0.6.48"
+run = "cargo hack check --each-feature --all-targets --locked --offline -p sdk-macos-artifacts -p sdk-windows-pe"
 
 [tasks.lint]
 run = [
   "dprint check --config .dprint.json --config-discovery=false",
-  'arbitre --profile=correctness --no-online --shellcheck={% if os() in ["macos", "linux"] %}shellcheck{% endif %} --pyflakes=',
+  "arbitre --profile=correctness --no-online --shellcheck= --pyflakes=",
   "cargo fmt --all -- --check",
 ]
 
 [tasks.lint.tools]
 arbitre = "3.1.0"
-shellcheck = { version = "0.12.0", os = ["macos", "linux"] }
 dprint = "{{ vars.dprint_version }}"
 
 [tasks.format]

@@ -1,7 +1,12 @@
-# SDK tooling
+# Native SDK tooling
 
-Own reusable Rust SDK distribution, consumer execution, and native build and inspection mechanisms. SDKs own their APIs, packages, fixtures, dependency policy and acceptance semantics. Hosts own product policy and native product receipts. VM Job Runner owns VM, credentials, isolation, transport and cleanup.
+Own reusable native binary inspection, Windows build-tool selection and owned
+desktop capture. Consumers own their product ABI, build commands, workflows,
+fixtures, acceptance policy and receipts. Cargo License Notices owns dependency
+and compiler notice collection. VM Job Runner owns isolated execution, source
+transport, artifact collection and recovery.
 
-Use the native Rust CLI and immutable tooling revisions to verify distribution artifacts. SDKs pin reusable source-check workflows and their producer CLI by full commit. Historical SDK revisions use their original producer pins. Cargo package consumers must not need these developer tools. Validate actual source and artifact bytes; never reuse a test success as a cache result. Preserve explicit target/ABI/minimum-OS, source/notice provenance, safe publication and failure recovery.
-
-Use Git on main and commit coherent, verified changes. The parent owns publication, CI/service and native VM operations. Do not change user/QA state, credentials, global tool configuration or sealed evidence. Use login:false and English maintained docs/comments.
+Preserve exact inspected bytes, architecture and target validation, safe GDI
+resource ownership, and reviewed immutable consumer revisions. Work on main,
+keep existing user changes and commit only verified related changes when
+authorized. Use login:false and English maintained documentation.

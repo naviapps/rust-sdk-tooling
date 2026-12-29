@@ -1,15 +1,13 @@
 [package]
 name = "sdk-macos-artifacts"
-version = "0.1.0"
-edition = "2024"
-publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+readme.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Inspect Mach-O executables, libraries and dylib dependencies"
 
 [features]
 source-bytes = []
-xcresult = ["dep:percent-encoding", "dep:serde", "dep:serde_json", "dep:unicode-ident"]
-
-[dependencies]
-percent-encoding = { version = "2.3", optional = true }
-serde = { version = "1", features = ["derive"], optional = true }
-serde_json = { version = "1", optional = true }
-unicode-ident = { version = "1", optional = true }

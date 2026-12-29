@@ -1,30 +1,14 @@
-//! Assemble macOS frameworks and inspect native artifacts.
+//! Inspect native macOS Mach-O artifacts without loading their executable code.
 
 use std::{
     collections::BTreeSet,
-    env,
-    ffi::{OsStr, OsString},
-    fs,
-    io::{self, Read, Seek, SeekFrom, Write},
-    path::Path,
-    process::{Command, ExitCode},
+    ffi::OsStr,
+    io::{self, Read, Seek, SeekFrom},
 };
 
-#[path = "../../c_header.rs"]
-mod c_header;
-
-#[cfg(feature = "xcresult")]
-pub mod xcresult;
-
-use c_header::CHeader;
-
-/// Source compiled for the `macos-inspector` role in the native tooling bundle.
+/// Source compiled into the inspector, for consumers recording build inputs.
 #[cfg(feature = "source-bytes")]
 pub const INSPECTOR_SOURCE: &[u8] = include_bytes!("lib.rs");
-
-/// Source compiled for the `c-header` role in the native tooling bundle.
-#[cfg(feature = "source-bytes")]
-pub const C_HEADER_SOURCE: &[u8] = include_bytes!("../../c_header.rs");
 
 const ARM64: u32 = 0x0100_000c;
 const X86_64: u32 = 0x0100_0007;
@@ -520,411 +504,41 @@ fn inspect_slice(
             .map(|symbol| String::from_utf8_lossy(symbol))
             .collect();
         return Err(format!(
-            "Native exports differ from the C header: {differences:?}"
+            "Native exports differ from the expected symbols: {differences:?}"
         ));
     }
     Ok(())
 }
 
-fn inspect(
+/// Verify both slices of an arm64/x86_64 universal macOS dylib.
+///
+/// `expected_exports` contains exact Mach-O symbol names (including any leading
+/// underscores). The reader must start at the beginning of the image. Signature
+/// and product-specific ABI checks belong to the caller.
+pub fn verify_universal_dylib(
     mut reader: impl Read + Seek,
-    minimum: u32,
-    install: &[u8],
-    exports: &BTreeSet<&[u8]>,
+    minimum_macos: &OsStr,
+    install_name: &OsStr,
+    expected_exports: &BTreeSet<&[u8]>,
 ) -> Result<(), String> {
+    let minimum = minimum_macos
+        .to_str()
+        .and_then(deployment_version)
+        .ok_or("The minimum macOS version must have major.minor form")?;
     let slices = universal_pair(&mut reader, "Expected a universal Mach-O library")
         .map_err(|error| error.to_string())?;
     for slice in &slices {
         let name = slice.architecture()?;
-        inspect_slice(&mut reader, slice, minimum, install, exports)
-            .map_err(|error| format!("{name}: {error}"))?;
+        inspect_slice(
+            &mut reader,
+            slice,
+            minimum,
+            install_name.as_encoded_bytes(),
+            expected_exports,
+        )
+        .map_err(|error| format!("{name}: {error}"))?;
     }
     verify_slice_extent(&mut reader, &slices).map_err(|error| error.to_string())
-}
-
-fn minimum_macos(version: &OsStr) -> Result<u32, &'static str> {
-    version
-        .to_str()
-        .and_then(deployment_version)
-        .ok_or("The minimum macOS version must have major.minor form")
-}
-
-fn inspect_library_file(
-    library: &Path,
-    minimum: u32,
-    install: &OsStr,
-    exports: &BTreeSet<&[u8]>,
-) -> Result<(), String> {
-    let image =
-        fs::File::open(library).map_err(|error| format!("Cannot read Mach-O library: {error}"))?;
-    inspect(image, minimum, install.as_encoded_bytes(), exports)
-}
-
-fn inspect_c_header(
-    library: &Path,
-    header: impl Read,
-    contract: FrameworkContract<'_>,
-) -> Result<u32, String> {
-    let minimum = minimum_macos(contract.minimum_macos)?;
-    let prefix =
-        c_header::identifier(contract.symbol_prefix).ok_or("A C identifier prefix is required")?;
-    let text =
-        io::read_to_string(header).map_err(|error| format!("Cannot read C header: {error}"))?;
-    let header = CHeader::parse(&text, prefix, None);
-    let version = header.version(contract.abi_macro)?;
-    if header.functions.is_empty() {
-        return Err("No public C functions match the SDK's declared prefix".into());
-    }
-    let names: Vec<_> = header
-        .functions
-        .iter()
-        .map(|name| format!("_{name}"))
-        .collect();
-    let exports = names.iter().map(|name| name.as_bytes()).collect();
-    inspect_library_file(library, minimum, contract.install_name, &exports)?;
-    Ok(version)
-}
-
-/// Deployment, linkage and C ABI expectations for a universal macOS framework.
-pub struct FrameworkContract<'a> {
-    pub minimum_macos: &'a OsStr,
-    pub install_name: &'a OsStr,
-    pub symbol_prefix: &'a OsStr,
-    pub abi_macro: &'a OsStr,
-}
-
-/// Verify a macOS framework library against its UTF-8 C header and return the header ABI.
-/// The library must match the contract in both slices before `codesign` verifies the bundle.
-pub fn inspect_signed_framework(
-    library: &Path,
-    framework: &Path,
-    header: impl Read,
-    contract: FrameworkContract<'_>,
-    expected_abi: Option<u32>,
-    environment: &std::collections::BTreeMap<OsString, OsString>,
-) -> Result<u32, String> {
-    inspect_signed_framework_matching(
-        library,
-        framework,
-        header,
-        contract,
-        |version| expected_abi.is_none_or(|expected| expected == version),
-        environment,
-    )
-}
-
-fn inspect_signed_framework_matching(
-    library: &Path,
-    framework: &Path,
-    header: impl Read,
-    contract: FrameworkContract<'_>,
-    abi_matches: impl FnOnce(u32) -> bool,
-    environment: &std::collections::BTreeMap<OsString, OsString>,
-) -> Result<u32, String> {
-    let root = framework
-        .canonicalize()
-        .map_err(|error| error.to_string())?;
-    let binary = library.canonicalize().map_err(|error| error.to_string())?;
-    if !root.is_dir() || !binary.starts_with(&root) || !binary.is_file() {
-        return Err("Native framework library escapes its bundle".into());
-    }
-    let version = inspect_c_header(&binary, header, contract)?;
-    if !abi_matches(version) {
-        return Err("Native ABI receipt differs from the public headers".into());
-    }
-    verify_framework_signature(&root, environment)?;
-    Ok(version)
-}
-
-fn verify_framework_signature(
-    framework: &Path,
-    environment: &std::collections::BTreeMap<OsString, OsString>,
-) -> Result<(), String> {
-    let result = Command::new("codesign")
-        .args(["--verify", "--strict"])
-        .arg(framework)
-        .env_clear()
-        .envs(environment)
-        .output()
-        .map_err(|error| format!("Cannot verify the native framework signature: {error}"))?;
-    if !result.status.success() {
-        return Err(format!(
-            "Native framework signature verification failed ({}): {}",
-            result.status,
-            String::from_utf8_lossy(&result.stderr).trim()
-        ));
-    }
-    Ok(())
-}
-
-#[cfg(target_os = "macos")]
-fn run_framework_tool(
-    command: &mut Command,
-    environment: &std::collections::BTreeMap<OsString, OsString>,
-) -> Result<(), String> {
-    let program = command.get_program().to_string_lossy().into_owned();
-    let result = command
-        .env_clear()
-        .envs(environment)
-        .output()
-        .map_err(|error| format!("Cannot run {program}: {error}"))?;
-    if !result.status.success() {
-        return Err(format!(
-            "{program} failed ({}): {}{}",
-            result.status,
-            String::from_utf8_lossy(&result.stdout),
-            String::from_utf8_lossy(&result.stderr)
-        ));
-    }
-    Ok(())
-}
-
-#[cfg(target_os = "macos")]
-fn write_framework_member(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    fs::File::create_new(path)?.write_all(bytes)
-}
-
-/// Public headers and metadata to include in a universal macOS framework.
-#[cfg(target_os = "macos")]
-pub struct FrameworkMembers<'a> {
-    pub headers: &'a [(&'a OsStr, &'a [u8])],
-    pub module_map: &'a [u8],
-    pub info_plist: &'a [u8],
-    pub notices: &'a [u8],
-}
-
-/// Assemble and sign a universal framework from verified caller-supplied slices.
-#[cfg(target_os = "macos")]
-pub fn assemble_xcframework(
-    output: &Path,
-    work: &Path,
-    module: &OsStr,
-    libraries: [&Path; 2],
-    members: FrameworkMembers<'_>,
-    environment: &std::collections::BTreeMap<OsString, OsString>,
-) -> Result<(), String> {
-    use std::os::unix::fs::symlink;
-
-    let module = c_header::identifier(module).ok_or("A C module name is required")?;
-    for directory in [work, output.parent().unwrap_or(Path::new(""))] {
-        if !directory.is_absolute()
-            || !directory.is_dir()
-            || !directory.canonicalize().is_ok_and(|path| path == directory)
-        {
-            return Err("XCFramework staging must use ordinary directories".into());
-        }
-    }
-    match output.symlink_metadata() {
-        Ok(_) => return Err("XCFramework staging must use a new output path".into()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("Cannot check XCFramework output path: {error}")),
-    }
-    let headers = members
-        .headers
-        .iter()
-        .map(|(name, bytes)| {
-            name.to_str()
-                .filter(|name| {
-                    !name.contains('\\')
-                        && name.split('/').all(|part| !matches!(part, "" | "." | ".."))
-                })
-                .map(|name| (name, *bytes))
-                .ok_or("Framework header names must be canonical relative paths")
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-
-    let framework = work.join(format!("{module}.framework"));
-    let version = framework.join("Versions/A");
-    let library = version.join(module);
-    let stage_files = || -> io::Result<()> {
-        fs::create_dir(&framework)?;
-        for component in ["Headers", "Modules", "Resources"] {
-            fs::create_dir_all(version.join(component))?;
-            symlink(
-                Path::new("Versions/Current").join(component),
-                framework.join(component),
-            )?;
-        }
-        symlink("A", framework.join("Versions/Current"))?;
-        symlink(
-            Path::new("Versions/Current").join(module),
-            framework.join(module),
-        )?;
-
-        for (name, bytes) in headers {
-            let header = version.join("Headers").join(name);
-            fs::create_dir_all(header.parent().expect("header has a parent"))?;
-            write_framework_member(&header, bytes)?;
-        }
-        for (name, bytes) in [
-            ("Modules/module.modulemap", members.module_map),
-            ("Resources/Info.plist", members.info_plist),
-            ("Resources/ThirdPartyNotices.txt", members.notices),
-        ] {
-            write_framework_member(&version.join(name), bytes)?;
-        }
-        Ok(())
-    };
-    stage_files().map_err(|error| format!("Cannot stage framework: {error}"))?;
-
-    run_framework_tool(
-        Command::new("xcrun")
-            .args(["lipo", "-create"])
-            .args(libraries)
-            .arg("-output")
-            .arg(&library),
-        environment,
-    )?;
-    run_framework_tool(
-        Command::new("xcrun").args(["strip", "-S"]).arg(&library),
-        environment,
-    )?;
-    run_framework_tool(
-        Command::new("codesign")
-            .args(["--force", "--sign", "-", "--timestamp=none"])
-            .arg(&framework),
-        environment,
-    )?;
-    run_framework_tool(
-        Command::new("xcodebuild")
-            .args(["-create-xcframework", "-framework"])
-            .arg(framework)
-            .arg("-output")
-            .arg(output),
-        environment,
-    )
-}
-
-#[cfg(target_os = "macos")]
-fn read_framework_member(input: &mut impl Read) -> io::Result<Vec<u8>> {
-    let mut length = [0; 8];
-    input.read_exact(&mut length)?;
-    let length = u64::from_le_bytes(length);
-    let mut bytes = Vec::new();
-    if input.take(length).read_to_end(&mut bytes)? as u64 != length {
-        return Err(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "Truncated framework member",
-        ));
-    }
-    Ok(bytes)
-}
-
-#[cfg(target_os = "macos")]
-fn assemble_command(
-    output: &Path,
-    work: &Path,
-    module: &OsStr,
-    libraries: [&Path; 2],
-    names: &[OsString],
-    mut input: impl Read,
-) -> Result<(), String> {
-    let mut read_members = || -> io::Result<_> {
-        let headers = names
-            .iter()
-            .map(|_| read_framework_member(&mut input))
-            .collect::<io::Result<Vec<_>>>()?;
-        let module_map = read_framework_member(&mut input)?;
-        let info_plist = read_framework_member(&mut input)?;
-        let notices = read_framework_member(&mut input)?;
-        if input.read(&mut [0])? != 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "Unexpected framework input bytes",
-            ));
-        }
-        Ok((headers, module_map, info_plist, notices))
-    };
-    let (header_bytes, module_map, info_plist, notices) =
-        read_members().map_err(|error| format!("Cannot read framework members: {error}"))?;
-    let headers = names
-        .iter()
-        .zip(&header_bytes)
-        .map(|(name, bytes)| (name.as_os_str(), bytes.as_slice()))
-        .collect::<Vec<_>>();
-    assemble_xcframework(
-        output,
-        work,
-        module,
-        libraries,
-        FrameworkMembers {
-            headers: &headers,
-            module_map: &module_map,
-            info_plist: &info_plist,
-            notices: &notices,
-        },
-        &env::vars_os().collect(),
-    )
-}
-
-fn inspect_command(arguments: &[OsString]) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    if arguments
-        .first()
-        .is_some_and(|mode| mode == "--assemble-xcframework")
-    {
-        let [_, output, work, module, arm64, x86_64, headers @ ..] = arguments else {
-            return Err("Usage: sdk-macos-artifacts --assemble-xcframework OUTPUT WORK MODULE ARM64 X86_64 [HEADER ...]".into());
-        };
-        return assemble_command(
-            Path::new(output),
-            Path::new(work),
-            module,
-            [Path::new(arm64), Path::new(x86_64)],
-            headers,
-            io::stdin().lock(),
-        );
-    }
-    let version = match arguments {
-        [mode, library, minimum, install, prefix, abi_macro] if mode == "--inspect-c-header" => {
-            inspect_c_header(
-                Path::new(library),
-                io::stdin().lock(),
-                FrameworkContract {
-                    minimum_macos: minimum,
-                    install_name: install,
-                    symbol_prefix: prefix,
-                    abi_macro,
-                },
-            )
-        }
-        [mode, library, minimum, install, prefix, abi_macro, framework, expected_abi]
-            if mode == "--inspect-signed-framework" =>
-        {
-            inspect_signed_framework_matching(
-                Path::new(library),
-                Path::new(framework),
-                io::stdin().lock(),
-                FrameworkContract {
-                    minimum_macos: minimum,
-                    install_name: install,
-                    symbol_prefix: prefix,
-                    abi_macro,
-                },
-                |version| {
-                    expected_abi.is_empty()
-                        || expected_abi.to_str().and_then(|value| value.parse().ok()) == Some(version)
-                },
-                &env::vars_os().collect(),
-            )
-        }
-        [mode, ..] if mode == "--inspect-c-header" => Err("Usage: sdk-macos-artifacts --inspect-c-header LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO".into()),
-        [mode, ..] if mode == "--inspect-signed-framework" => Err("Usage: sdk-macos-artifacts --inspect-signed-framework LIBRARY MINIMUM_MACOS INSTALL_NAME PREFIX ABI_MACRO FRAMEWORK EXPECTED_ABI".into()),
-        _ => Err("Expected --inspect-c-header, --inspect-signed-framework or --assemble-xcframework".into()),
-    }?;
-    write!(io::stdout(), "{version}").map_err(|error| error.to_string())
-}
-
-/// Entrypoint for Cargo and standalone `rustc` builds of this source.
-pub fn main() -> ExitCode {
-    let arguments: Vec<_> = env::args_os().skip(1).collect();
-    match inspect_command(&arguments) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{error}");
-            ExitCode::from(2)
-        }
-    }
 }
 
 #[cfg(test)]

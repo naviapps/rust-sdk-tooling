@@ -369,7 +369,8 @@ pub fn select_environment(
             developer.display(),
         )
     })?;
-    environment.extend(parse_developer_environment(&output)?);
+    // Use the complete `set` result so the developer script can remove inherited variables.
+    let environment = parse_developer_environment(&output)?;
     verify_selection(environment, installation, host, target, include_resources)
 }
 
@@ -477,7 +478,7 @@ mod tests {
             }
         }
         let output = format!(
-            "VSCMD_ARG_HOST_ARCH=arm64\r\nVSCMD_ARG_TGT_ARCH=x64\r\nVCTOOLSINSTALLDIR={}\r\nWINDOWSSDKDIR={}\r\nWINDOWSSDKVERSION={version}\r\nPATH={};{}\r\nLIB={};{};{}\r\n",
+            "ProgramFiles(x86)={root}\r\nSystemRoot={root}\r\nVSLANG=1033\r\nsdk_msvc_retained=initialized\r\nVSCMD_ARG_HOST_ARCH=arm64\r\nVSCMD_ARG_TGT_ARCH=x64\r\nVCTOOLSINSTALLDIR={}\r\nWINDOWSSDKDIR={}\r\nWINDOWSSDKVERSION={version}\r\nPATH={};{}\r\nLIB={};{};{}\r\n",
             vc.display(),
             sdk.display(),
             compiler.display(),
@@ -485,10 +486,13 @@ mod tests {
             native_lib.display(),
             ucrt.display(),
             kernel.display(),
+            root = root.display(),
         );
         let env = [
             ("PROGRAMFILES(X86)".into(), root.clone().into_os_string()),
             ("SYSTEMROOT".into(), root.clone().into_os_string()),
+            ("sdk_msvc_cleared".into(), "stale".into()),
+            ("sdk_msvc_retained".into(), "before".into()),
         ]
         .into();
         let mut steps = Vec::new();
@@ -521,6 +525,19 @@ mod tests {
         assert_eq!(selection.tools["cl.exe"], compiler.join("cl.exe"));
         assert_eq!(selection.tools["rc.exe"], resources.join("rc.exe"));
         assert_eq!(selection.libraries["libucrt.lib"], ucrt.join("libucrt.lib"));
+        assert!(
+            !selection
+                .environment
+                .contains_key(OsStr::new("SDK_MSVC_CLEARED"))
+        );
+        assert_eq!(
+            variable(&selection.environment, "SDK_MSVC_RETAINED"),
+            "initialized"
+        );
+        assert_eq!(
+            Path::new(variable(&selection.environment, "SYSTEMROOT")),
+            root
+        );
         let mut environment = selection.environment;
         let wrong = root.join("wrong");
         fs::create_dir(&wrong).unwrap();
@@ -565,10 +582,15 @@ mod tests {
         let fixture = Fixture(root);
         let developer = fixture.0.join("Common7/Tools/VsDevCmd.bat");
         fs::create_dir_all(developer.parent().unwrap()).unwrap();
-        fs::write(&developer, b"@echo off\r\nset \"SDK_MSVC_FIXTURE=%*\"\r\n").unwrap();
-        let environment = env::vars_os()
+        fs::write(
+            &developer,
+            b"@echo off\r\nset \"SDK_MSVC_FIXTURE=%*\"\r\nset \"SDK_MSVC_CLEARED=\"\r\n",
+        )
+        .unwrap();
+        let mut environment: Environment = env::vars_os()
             .map(|(name, value)| (name.to_ascii_uppercase(), value))
             .collect();
+        environment.insert("SDK_MSVC_CLEARED".into(), "stale".into());
         let cmd = Path::new(variable(&environment, "SYSTEMROOT"))
             .join("System32")
             .join("cmd.exe");
@@ -587,6 +609,7 @@ mod tests {
             output.status
         );
         let developer_environment = parse_developer_environment(&output.stdout).unwrap();
+        assert!(!developer_environment.contains_key(OsStr::new("SDK_MSVC_CLEARED")));
         assert!(
             variable(&developer_environment, "SDK_MSVC_FIXTURE")
                 == "-no_logo -arch=x64 -host_arch=arm64"
