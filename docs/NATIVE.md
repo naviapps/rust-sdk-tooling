@@ -25,6 +25,27 @@ The consuming project supplies product policy and owns
 the actual build and acceptance. Use [Cargo License Notices](https://crates.io/crates/cargo-license-notices)
 for dependency and compiler notices.
 
+## Migration from the CLI and framework APIs
+
+Compare the features and calls in your build scripts with the table before
+changing a Git revision. A matching `0.1.0` version alone does not identify
+the API. Keep the existing pin until the replacement checks pass on the
+same release fixtures.
+
+| Previous dependency                                   | Migration                                                                                                                           |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `sdk-tooling distribution check`                      | Run the SDK's own locked build, test and independent consumer commands on each supported host.                                      |
+| `inspect_signed_framework`, `FrameworkContract`       | Supply the reviewed symbol set to `verify_universal_dylib`. Check the header ABI and bundle signature separately.                   |
+| `assemble_xcframework`, `xcresult`, `C_HEADER_SOURCE` | The application owns framework assembly, test evidence and header inputs. Remove the `xcresult` feature after moving its callers.   |
+| `verify_dll`                                          | Keep a DLL verifier for exports, imports and runtime policy. `executable_header` only reads the machine and optional-header offset. |
+
+For projects using only `executable_machine`, `executable_header`,
+`verify_universal_executable` or `dylib_dependencies`, keep the existing
+calls. Update the full revision in the manifest, inspect the resulting
+`Cargo.lock` diff and run the consumer's locked tests. If an SDK still uses
+the older distribution workflow, keep its tooling revision separate from
+the native library dependency.
+
 ## macOS inspection
 
 `verify_universal_executable` checks both ARM64 and x86_64 Mach-O executable
