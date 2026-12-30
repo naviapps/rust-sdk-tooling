@@ -9,10 +9,16 @@ dprint_version = "0.67.2"
 description = "Verify shared native libraries"
 depends = ["lint"]
 run = [
-  "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
-  "cargo test --quiet --locked --workspace --all-features",
+  { task = "check-rust" },
   { task = "check-features" },
   { task = "check-package" },
+]
+
+[tasks.check-rust]
+description = "Lint and test the workspace with all features"
+run = [
+  "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
+  "cargo test --quiet --locked --workspace --all-features",
 ]
 
 [tasks.check-package]

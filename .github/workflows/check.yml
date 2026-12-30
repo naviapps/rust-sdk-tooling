@@ -29,20 +29,22 @@ jobs:
       matrix:
         include:
           - runner: xcode-27
-            architecture: arm64
             target: aarch64-apple-darwin
           - runner: windows-2025
-            architecture: x64
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
+    env:
+      MISE_DISABLE_TOOLS: rust
+      MISE_AUTO_INSTALL: "0"
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        env:
-          MISE_DISABLE_TOOLS: rust
         with:
           version: "2026.12.14"
           install: ${{ runner.os == 'macOS' }}
@@ -53,36 +55,23 @@ jobs:
           env: false
           persist_github_token: true
       - name: Select pinned Rust toolchain
-        shell: bash
         run: rustup show
       - name: Fetch locked tooling dependencies
-        shell: bash
         run: cargo fetch --locked
       - name: Check formatting, lint and workflows
         if: runner.os == 'macOS'
         env:
           CARGO_BUILD_TARGET: ${{ matrix.target }}
-          MISE_DISABLE_TOOLS: rust
-          MISE_AUTO_INSTALL: "0"
-        shell: bash
         run: mise run lint
       - name: Check Rust tooling
-        shell: bash
-        run: |
-          set -euo pipefail
-          target='${{ matrix.target }}'
-          cargo clippy --locked --offline --workspace --target "$target" --all-targets --all-features -- -D warnings
-          cargo test --quiet --locked --offline --workspace --target "$target" --all-features
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          CARGO_NET_OFFLINE: "true"
+        run: mise run check-rust
       - name: Check optional Cargo features
         env:
           CARGO_BUILD_TARGET: ${{ matrix.target }}
-          MISE_DISABLE_TOOLS: rust
           MISE_AUTO_INSTALL: ${{ runner.os == 'macOS' && '0' || '1' }}
-        shell: bash
         run: mise run check-features
       - name: Verify Cargo archives
-        env:
-          MISE_DISABLE_TOOLS: rust
-          MISE_AUTO_INSTALL: "0"
-        shell: bash
         run: mise run check-package
